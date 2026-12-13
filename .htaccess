@@ -23,5 +23,5 @@ RewriteEngine On
 RewriteCond %{HTTPS} off
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 # Archivos de desarrollo: no se sirven.
-RewriteRule ^(src|tools|node_modules)(/|$) - [F,L]
+RewriteRule ^(src|tools|keyshot|node_modules)(/|$) - [F,L]
 RewriteRule ^(package(-lock)?\.json|README\.md)$ - [F,L]
