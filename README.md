@@ -6,29 +6,28 @@ planos, ficha técnica y "behind the concept" con el proceso.
 
 Va en `cleanunit.bymeliadesign.com`.
 
-## Estructura
+## Cómo funciona
 
-- `index.html`, `css/style.css`: la página.
-- `src/scene.js`: modelo, materiales, rótulos (teclas, DOSE, cleanunit_1, USB/POWER), video en el display, luces y AO.
-- `src/main.js`: vistas de cámara (`VIEWS`), flechas de cada paso (`CALLOUTS`) y scroll.
-- `js/app.js`: el bundle que carga la página (se genera, no se edita a mano).
-- `assets/`: modelo `.glb` optimizado, renders en webp, videos H.264, fuente Inter Tight.
-- `tools/optimize-model.mjs`: pasa el `.glb` exportado de KeyShot a uno liviano.
-- `tools/serve.mjs`: servidor local.
+El recorrido no es 3D en vivo: son 169 cuadros renderizados (8 vistas y 24 cuadros entre cada una) que el scroll va pasando.
+Las flechas, las teclas que se tocan y el video del display se ubican con `assets/frames/frames.json`, que guarda dónde cae cada pieza en cada cuadro.
+Por eso los cuadros de KeyShot tienen que salir con **las mismas cámaras** (ver `keyshot/LEEME.md`).
+
+- `src/views.js`: las vistas (cámara y lugar en pantalla), las flechas y las teclas. Todo sale de acá.
+- `src/main.js`: la web. Elige el cuadro según el scroll, dibuja las flechas, apoya el video sobre el display y dispara los clips (`assets/video/clips`).
+- `keyshot/cleanunit_frames.py`: script para la consola de KeyShot con la cámara exacta de cada cuadro. Se genera con `npm run keyshot`.
+- `tools/dev/frames.html` + `src/dev/frames.js`: los cuadros provisorios en three.js (`src/scene.js`) y `frames.json`.
+- `tools/frames.mjs`: pasa los PNG (provisorios o de KeyShot) a webp de 1400 y 800 px.
 
 ## Comandos
 
 ```
 npm install
-npm run build        # src/ → js/app.js (minificado)
-npm run dev          # http://localhost:5190  (con ?debug: window.__cu para capturas)
-npm run model -- "<ruta al .glb de KeyShot>" assets/model/cleanunit.glb
+npm run build                     # src/ → js/app.js
+npm run dev                       # http://localhost:5190
+npm run keyshot                   # regenera el script de KeyShot y las referencias (después de tocar src/views.js)
+npm run frames -- "<carpeta>"     # PNG de KeyShot → assets/frames
 ```
 
-Después de tocar `src/` hay que correr `npm run build`: `js/app.js` va en el repo porque Hostinger publica los archivos tal cual.
+Cuadros provisorios: `npm run dev:frames`, abrir `/tools/dev/frames.html` y correr `renderAll()` y `renderColors()` en la consola; después `npm run frames`.
 
-## Cambiar una vista o una flecha
-
-En `src/main.js`: cada vista tiene giro (`az`), altura (`el`), distancia (`d`), punto al que mira (`t`),
-corrimiento en pantalla (`shift`) y ancho mínimo que tiene que entrar (`w`, para celulares).
-Las flechas salen de puntos definidos en `anchors` (`src/scene.js`) y van a una posición de pantalla (`to`, y `mto` en celular).
+`js/app.js` va en el repo porque Hostinger publica los archivos tal cual.

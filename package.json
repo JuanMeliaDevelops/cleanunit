@@ -5,7 +5,10 @@
   "scripts": {
     "build": "esbuild src/main.js --bundle --minify --format=esm --target=es2020 --outfile=js/app.js",
     "dev": "node tools/serve.mjs 5190",
-    "model": "node tools/optimize-model.mjs"
+    "model": "node tools/optimize-model.mjs",
+    "dev:frames": "esbuild src/dev/frames.js --bundle --format=esm --target=es2022 --outfile=tools/dev/frames.bundle.js",
+    "frames": "node tools/frames.mjs",
+    "keyshot": "node tools/keyshot-kit.mjs"
   },
   "type": "commonjs",
   "devDependencies": {

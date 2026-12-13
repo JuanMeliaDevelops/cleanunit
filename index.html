@@ -15,7 +15,7 @@
   <meta name="theme-color" content="#f4f4f2">
   <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/assets/fonts/inter-tight.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/assets/model/cleanunit.glb" as="fetch" type="model/gltf-binary" crossorigin>
+  <link rel="preload" href="/assets/frames/frames.json" as="fetch" type="application/json" crossorigin>
   <link rel="stylesheet" href="/css/style.css">
   <script type="application/ld+json">
   {
@@ -48,9 +48,17 @@
     <!-- Recorrido 3D: el lienzo queda fijo y los pasos pasan por encima (src/main.js) -->
     <section class="tour" aria-label="CLEANUNIT_1 in 3D">
       <div class="stage">
-        <img class="poster" src="/assets/img/hero.webp" width="1200" height="1198" alt="" fetchpriority="high">
-        <canvas id="product" aria-label="3D model of CLEANUNIT_1, rotating as you scroll" role="img"></canvas>
-        <div class="callouts" aria-hidden="true"><svg></svg><div class="labels"></div></div>
+        <div class="box">
+          <img class="poster" src="/assets/frames/800/f000.webp" srcset="/assets/frames/800/f000.webp 800w, /assets/frames/1400/f000.webp 1400w" sizes="(max-width: 760px) 100vw, 60vw" width="1400" height="1400" alt="" fetchpriority="high">
+          <canvas role="img" aria-label="CLEANUNIT_1, turning as you scroll to show each part"></canvas>
+          <div class="disp" aria-hidden="true">
+            <video class="idle" src="/assets/video/interface.mp4" muted loop playsinline preload="metadata" width="830" height="300"></video>
+            <video class="action" muted playsinline preload="none" width="830" height="300"></video>
+          </div>
+          <div class="callouts" aria-hidden="true"><svg></svg><div class="labels"></div></div>
+          <div class="hots"></div>
+          <p class="status" aria-live="polite"><i></i><b></b></p>
+        </div>
         <div class="loading" aria-hidden="true"><i></i></div>
       </div>
 
@@ -89,11 +97,26 @@
         <article class="step" data-view="panel" data-side="left">
           <h2>PHYSICAL CONTROLS.</h2>
           <p>TURN THE DOSE. PICK GEL 1, 2 OR 3. HIT PUSH. EVERYTHING WITHIN REACH, EVERYTHING BY FEEL — LIKE ANY OTHER INSTRUMENT ON YOUR DESK.</p>
+          <p class="try">TRY IT: TAP THE KEYS ON THE PRODUCT, OR HERE.</p>
+          <div class="controls" role="group" aria-label="Try it">
+            <button type="button" data-act="power" aria-pressed="false">POWER</button>
+            <button type="button" data-act="dose" aria-pressed="false">DOSE</button>
+            <button type="button" data-act="gel" aria-pressed="false">1 · 2 · 3</button>
+            <button type="button" data-act="push" aria-pressed="false" class="orange">PUSH</button>
+            <button type="button" data-act="empty" aria-pressed="false">EMPTY</button>
+          </div>
         </article>
 
         <article class="step step--display" data-view="display" data-side="top">
           <h2 class="tag tag--grey">CONTROL YOUR SYSTEM</h2>
           <p>NEW! HARDENED GLASS<br>HIGH RESOLUTION FLUSH DISPLAY.</p>
+          <div class="controls" role="group" aria-label="Try the display">
+            <button type="button" data-act="power" aria-pressed="false">POWER</button>
+            <button type="button" data-act="dose" aria-pressed="false">DOSE</button>
+            <button type="button" data-act="gel" aria-pressed="false">1 · 2 · 3</button>
+            <button type="button" data-act="push" aria-pressed="false" class="orange">PUSH</button>
+            <button type="button" data-act="empty" aria-pressed="false">EMPTY</button>
+          </div>
         </article>
 
         <article class="step" data-view="colors" data-side="left">
@@ -101,9 +124,9 @@
           <p>CHOOSE THE PERFECT MATCH FOR YOUR SETUP.</p>
           <div class="swatches" role="group" aria-label="Body color">
             <button type="button" data-color="white" aria-pressed="true" style="--c:#f1f1ee">WHITE</button>
-            <button type="button" data-color="carbon black" aria-pressed="false" style="--c:#3b3b3c">CARBON BLACK</button>
-            <button type="button" data-color="midnight blue" aria-pressed="false" style="--c:#1f3b5c">MIDNIGHT BLUE</button>
-            <button type="button" data-color="silver purple" aria-pressed="false" style="--c:#3a2541">SILVER PURPLE</button>
+            <button type="button" data-color="carbon-black" aria-pressed="false" style="--c:#3b3b3c">CARBON BLACK</button>
+            <button type="button" data-color="midnight-blue" aria-pressed="false" style="--c:#1f3b5c">MIDNIGHT BLUE</button>
+            <button type="button" data-color="silver-purple" aria-pressed="false" style="--c:#3a2541">SILVER PURPLE</button>
           </div>
         </article>
       </div>
@@ -111,7 +134,7 @@
 
     <section class="film" id="film">
       <h2 class="tag tag--grey">SEE IT IN ACTION</h2>
-      <p>SELECT A GEL, SET THE DOSE, PUSH. <span class="moo">moo!</span></p>
+      <p>POWER ON. SELECT A GEL, SET THE DOSE, PUSH. <span class="moo">moo!</span></p>
       <div class="screen">
         <video playsinline preload="none" poster="/assets/video/interface.webp" data-src="/assets/video/interface-full.mp4" width="830" height="300"></video>
         <button class="play" type="button"><span>PLAY FULL VIDEO</span><i>1:06</i></button>
@@ -119,22 +142,28 @@
     </section>
 
     <section class="details" aria-label="Details">
-      <figure class="wide">
+      <figure class="d-capsules">
         <img src="/assets/img/capsules.webp" width="1800" height="1275" loading="lazy" alt="Exploded view of the three gel capsules sliding out of the back of CLEANUNIT_1">
-        <figcaption>GEL CAPSULES ×3 — SLIDE IN FROM THE BACK</figcaption>
+        <figcaption><b>GEL CAPSULES ×3</b> SLIDE IN FROM THE BACK. EJECT WITH THE WHEEL.</figcaption>
       </figure>
-      <figure>
+      <figure class="d-buttons">
         <img src="/assets/img/buttons.webp" width="1600" height="1133" loading="lazy" alt="Close-up of the dose knob, the 1 2 3 gel keys and the orange PUSH key">
-        <figcaption>DOSE · 1 2 3 · MODE · PUSH</figcaption>
+        <figcaption><b>DOSE · 1 2 3 · MODE · PUSH</b> CONTROLS YOU LEARN BY FEEL.</figcaption>
       </figure>
-      <figure>
+      <figure class="d-casual">
         <img src="/assets/img/casual.webp" width="1600" height="1133" loading="lazy" alt="CLEANUNIT_1 seen from a low angle, front three-quarter view">
-        <figcaption>234 MM OF CALM ON YOUR DESK</figcaption>
+        <figcaption><b>234 MM</b> OF CALM ON YOUR DESK.</figcaption>
       </figure>
-      <figure class="wide">
-        <img src="/assets/img/colors.webp" width="1800" height="1275" loading="lazy" alt="CLEANUNIT_1 in carbon black, midnight blue and silver purple">
-        <figcaption>CARBON BLACK · MIDNIGHT BLUE · SILVER PURPLE</figcaption>
-      </figure>
+    </section>
+
+    <section class="colorways" aria-labelledby="colors-title">
+      <h2 id="colors-title">FOUR COLORS.</h2>
+      <ul>
+        <li><img src="/assets/frames/800/c-white.webp" width="800" height="800" loading="lazy" alt="CLEANUNIT_1 in white"><span>WHITE</span></li>
+        <li><img src="/assets/frames/800/c-carbon-black.webp" width="800" height="800" loading="lazy" alt="CLEANUNIT_1 in carbon black"><span>CARBON BLACK</span></li>
+        <li><img src="/assets/frames/800/c-midnight-blue.webp" width="800" height="800" loading="lazy" alt="CLEANUNIT_1 in midnight blue"><span>MIDNIGHT BLUE</span></li>
+        <li><img src="/assets/frames/800/c-silver-purple.webp" width="800" height="800" loading="lazy" alt="CLEANUNIT_1 in silver purple"><span>SILVER PURPLE</span></li>
+      </ul>
     </section>
 
     <section class="dimensions" aria-labelledby="dim-title">
@@ -188,37 +217,52 @@
     </section>
 
     <section class="behind" id="behind" aria-labelledby="behind-title">
-      <header>
+      <header class="b-head">
         <p class="kicker">behind the concept</p>
         <h2 id="behind-title">DESIGNING IN SOMEONE ELSE’S LANGUAGE.</h2>
-        <p class="lead">THE BRIEF: DESIGN A HAND SANITIZER DISPENSER FOR A BRAND OF OUR CHOICE, RESPECTING ITS DESIGN RULES, MORPHOLOGY AND AESTHETICS — AND PRESENT IT THE WAY THE BRAND WOULD. I CHOSE TEENAGE ENGINEERING.</p>
-        <dl class="facts">
-          <div><dt>CONTEXT</dt><dd>Diseño y Producción 3 · Universidad de Palermo · 2024</dd></div>
-          <div><dt>ROLE</dt><dd>concept, 3D modeling, rendering, interface and mock-up</dd></div>
-          <div><dt>TOOLS</dt><dd>Fusion 360 · KeyShot · Illustrator · After Effects · 3D printing</dd></div>
-        </dl>
       </header>
+
+      <div class="brief">
+        <div><h3>THE BRIEF</h3><p>Design a hand sanitizer dispenser in the language of a brand of our choice — its rules, morphology and aesthetics — and present it the way that brand would.</p></div>
+        <div><h3>THE BRAND</h3><p>teenage engineering: playful but professional, geometric, modular, physical controls and one loud orange accent.</p></div>
+        <div><h3>THE ANSWER</h3><p>A desk instrument for creative studios: three swappable gels, controls you use by feel and a display with a sense of humor.</p></div>
+      </div>
+
+      <dl class="facts">
+        <div><dt>CONTEXT</dt><dd>Diseño y Producción 3 · Universidad de Palermo · 2024</dd></div>
+        <div><dt>ROLE</dt><dd>concept, 3D modeling, rendering, interface and mock-up</dd></div>
+        <div><dt>TOOLS</dt><dd>Fusion 360 · KeyShot · Illustrator · After Effects · 3D printing</dd></div>
+      </dl>
+
+      <ol class="phases" aria-label="Process">
+        <li>RESEARCH</li><li>SKETCH</li><li>PROTOTYPE</li><li>INTERFACE</li><li>MOCK-UP</li>
+      </ol>
 
       <ol class="process">
         <li>
+          <p class="meta"><span>01</span>RESEARCH</p>
           <figure><img src="/assets/img/p-moodboard.webp" width="1600" height="1131" loading="lazy" alt="Moodboard of teenage engineering products with the keywords sophisticated, playful, professional quality, creative, geometric, retro-futuristic and modular minimalism"></figure>
-          <div><span>01</span><h3>READING THE BRAND</h3><p>Before drawing anything, I took teenage engineering apart: playful but professional, geometric, retro-futuristic, modular. Physical controls you learn by feel, one loud orange accent, and a sense of humor printed right on the product.</p></div>
+          <div><h3>READING THE BRAND</h3><p>Before drawing anything, I took teenage engineering apart: playful but professional, geometric, retro-futuristic, modular. Physical controls you learn by feel, one loud orange accent, and a sense of humor printed right on the product.</p></div>
         </li>
         <li>
+          <p class="meta"><span>02</span>SKETCH</p>
           <figure><img src="/assets/img/p-sketches.webp" width="1600" height="1131" loading="lazy" alt="Sketches of the first concept with annotations: USB-C, playful display, proximity sensor and gel refill"></figure>
-          <div><span>02</span><h3>FIRST SKETCHES</h3><p>The first ideas were about what a sanitizer can borrow from an instrument: a playful screen, a USB-C port, refillable gel, and a dispenser you could use without looking.</p></div>
+          <div><h3>FIRST SKETCHES</h3><p>The first ideas were about what a sanitizer can borrow from an instrument: a playful screen, a USB-C port, refillable gel, and a dispenser you could use without looking.</p></div>
         </li>
         <li>
+          <p class="meta"><span>03</span>PROTOTYPE</p>
           <figure><img src="/assets/img/p-proto2.webp" width="1400" height="979" loading="lazy" alt="Second prototype: a closed grey box with a top display and an orange accent"></figure>
-          <div><span>03</span><h3>FROM A BOX TO A “C”</h3><p>The second prototype was a closed box. Opening it into a C-profile freed the space for the hands, put the controls at the front edge and made room for the capsules at the back.</p></div>
+          <div><h3>FROM A BOX TO A “C”</h3><p>The second prototype was a closed box. Opening it into a C-profile freed the space for the hands, put the controls at the front edge and made room for the capsules at the back.</p></div>
         </li>
         <li>
-          <figure><img src="/assets/img/p-interface.webp" width="1600" height="578" loading="lazy" alt="Interface design: power icon, dose bar, the moo! dispense animation, selected gel and gel level bars"></figure>
-          <div><span>04</span><h3>AN INTERFACE WITH A WINK</h3><p>The display does the serious work — dose, selected gel, gel levels, empty capsule — and still finds room for a cow that says moo! every time you dispense. Designed in Illustrator, animated in After Effects.</p></div>
+          <p class="meta"><span>04</span>INTERFACE</p>
+          <figure class="dark"><img src="/assets/img/p-interface.webp" width="1600" height="578" loading="lazy" alt="Interface design: power icon, dose bar, the moo! dispense animation, selected gel and gel level bars"></figure>
+          <div><h3>AN INTERFACE WITH A WINK</h3><p>The display does the serious work — dose, selected gel, gel levels, empty capsule — and still finds room for a cow that says moo! every time you dispense. Designed in Illustrator, animated in After Effects.</p></div>
         </li>
         <li>
+          <p class="meta"><span>05</span>MOCK-UP</p>
           <figure><img src="/assets/img/p-parts.webp" width="1400" height="1050" loading="lazy" alt="3D printed parts of the mock-up laid out on a cutting mat"></figure>
-          <div><span>05</span><h3>MODEL, RENDER, PRINT</h3><p>Modeled in Fusion 360, rendered in KeyShot, and 3D printed as a mock-up to check proportions and how the controls feel under the fingers.</p></div>
+          <div><h3>MODEL, RENDER, PRINT</h3><p>Modeled in Fusion 360, rendered in KeyShot, and 3D printed as a mock-up to check proportions and how the controls feel under the fingers.</p></div>
         </li>
       </ol>
 

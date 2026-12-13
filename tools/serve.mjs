@@ -7,9 +7,10 @@ const TYPES = { '.html':'text/html; charset=utf-8', '.css':'text/css', '.js':'te
 http.createServer((req, res) => {
   // Solo desarrollo: guarda capturas del canvas en tools/dev/shots (POST /__shot?name=x).
   if (req.method === 'POST' && req.url.startsWith('/__shot')) {
-    const name = (new URL(req.url, 'http://x').searchParams.get('name') || 'shot').replace(/[^\w-]/g, '');
+    const q = new URL(req.url, 'http://x').searchParams;
+    const name = (q.get('name') || 'shot').replace(/[^\w/-]/g, '').replace(/\.\./g, ''), ext = q.get('ext') === 'json' ? '.json' : '.png';
     const chunks = []; req.on('data', (c) => chunks.push(c));
-    req.on('end', () => { fs.mkdirSync(path.join(ROOT, 'tools/dev/shots'), { recursive: true }); fs.writeFileSync(path.join(ROOT, 'tools/dev/shots', name + '.png'), Buffer.concat(chunks)); res.end('ok'); });
+    req.on('end', () => { const out = path.join(ROOT, 'tools/dev/shots', name + ext); fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, Buffer.concat(chunks)); res.end('ok'); });
     return;
   }
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);

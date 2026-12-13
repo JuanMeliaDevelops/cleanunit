@@ -7,8 +7,9 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { N8AOPass } from 'n8ao';
 
+import { CENTER as C0 } from './views.js';
 // Centro del producto en coordenadas del modelo (el .glb viene de KeyShot, en metros).
-const CENTER = new THREE.Vector3(0.1527, 0, 0.0081);
+const CENTER = new THREE.Vector3(...C0);
 
 export const COLORS = {
   white: '#e9e9e6',
@@ -19,9 +20,9 @@ export const COLORS = {
 
 const mat = (o) => new THREE.MeshPhysicalMaterial(o);
 
-export async function createScene(canvas, { onReady } = {}) {
+export async function createScene(canvas, { onReady, screenOff = false, pixelRatio = Math.min(devicePixelRatio, 2) } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(pixelRatio);
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true;
@@ -199,7 +200,7 @@ export async function createScene(canvas, { onReady } = {}) {
   const dispH = Math.min(dispW * (300 / 830), slope - 0.0045);
   const poster = new THREE.TextureLoader().load('/assets/video/interface.webp');
   poster.colorSpace = THREE.SRGBColorSpace;
-  const screenMat = mat({ color: '#050505', emissive: '#ffffff', emissiveMap: poster, emissiveIntensity: 1.1, roughness: 0.18, clearcoat: 0.6, clearcoatRoughness: 0.12, envMapIntensity: 0.25 });
+  const screenMat = mat({ color: '#050505', emissive: '#ffffff', emissiveMap: poster, emissiveIntensity: screenOff ? 0 : 1.1, roughness: 0.18, clearcoat: 0.6, clearcoatRoughness: 0.12, envMapIntensity: 0.25 });
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(dispW, dispH), screenMat);
   const SB = basis(top.normal, BACK);
   screen.quaternion.setFromRotationMatrix(SB);
@@ -262,7 +263,10 @@ export async function createScene(canvas, { onReady } = {}) {
 
   // Color del cuerpo (con transición).
   const targetColor = new THREE.Color(COLORS.white);
-  function setColor(name) { targetColor.set(COLORS[name] || COLORS.white); }
+  function setColor(name, instant = false) {
+    targetColor.set(COLORS[name] || COLORS[name?.replace(/-/g, ' ')] || COLORS.white);
+    if (instant) { M.body.color.copy(targetColor); if (lipMat) lipMat.color.set(targetColor.getHSL({}).l > 0.5 ? '#ffffff' : '#d0d0d0'); }
+  }
   const lipMat = lip?.material;
 
   function resize(w, h) {
@@ -283,5 +287,6 @@ export async function createScene(canvas, { onReady } = {}) {
   const animating = () => videoOn || !M.body.color.equals(targetColor);
 
   onReady?.();
-  return { renderer, camera, scene, anchors, render, resize, setVideo, setColor, animating, model };
+  const screenNormal = top.normal.clone();
+  return { renderer, camera, scene, anchors, render, resize, setVideo, setColor, animating, model, displayPoint, screen, screenNormal };
 }
