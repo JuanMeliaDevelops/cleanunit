@@ -1,0 +1,11 @@
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
+const doc = await io.read(process.argv[2]);
+const r = doc.getRoot();
+console.log('textures', r.listTextures().map(t => [t.getName(), t.getMimeType(), t.getSize(), t.getImage()?.byteLength]));
+console.log('materials');
+for (const m of r.listMaterials()) console.log(' ', JSON.stringify([m.getName(), m.getBaseColorFactor().map(v=>+v.toFixed(3)), +m.getMetallicFactor().toFixed(2), +m.getRoughnessFactor().toFixed(2), !!m.getBaseColorTexture(), !!m.getNormalTexture()]));
+console.log('nodes');
+const walk = (n, d=0) => { const me = n.getMesh(); if (me || d<3) { let v=0; me?.listPrimitives().forEach(p=>v+=p.getAttribute('POSITION').getCount()); console.log(' '.repeat(d*2)+n.getName(), me? `mesh v=${v} mats=${me.listPrimitives().map(p=>p.getMaterial()?.getName()).join(',')}`:''); } n.listChildren().forEach(c=>walk(c,d+1)); };
+r.listScenes().forEach(s => s.listChildren().forEach(n => walk(n)));
