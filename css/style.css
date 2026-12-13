@@ -112,6 +112,12 @@ p { margin: 0; }
 .hot.knob { left: -24px; top: -24px; width: 48px; height: 48px; touch-action: none; cursor: ew-resize; }
 .hot.knob i { position: absolute; inset: 0; transform: rotate(var(--a, 0deg)); transition: transform .18s cubic-bezier(.3, 1.4, .6, 1); pointer-events: none; }
 .hot.knob i::before { content: ''; position: absolute; left: 50%; top: 3px; width: 3px; height: 9px; margin-left: -1.5px; border-radius: 2px; background: var(--orange); }
+/* Lucecita del gel elegido: un punto naranja tenue con un halo suave, sobre la tecla. */
+.gled {
+  position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; border-radius: 50%; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle, #ffb27a 0 9%, rgba(244, 104, 40, .9) 17%, rgba(236, 91, 37, .32) 32%, rgba(236, 91, 37, .08) 52%, transparent 70%);
+  transition: opacity .35s;
+}
 @keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(236, 91, 37, .6); } 70%, 100% { box-shadow: 0 0 0 14px rgba(236, 91, 37, 0); } }
 
 /* Línea de estado: qué está pasando en el producto. */

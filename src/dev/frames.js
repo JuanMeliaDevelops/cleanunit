@@ -63,6 +63,7 @@ async function save(name, ext = 'png', body) {
 
 window.preview = (p) => { setCam(p); S.render(); return meta(); };
 // Una imagen de cada plano, para componer: tools/dev/shots/frames/k-<plano>.png
+window.S = S; // solo desarrollo: para inspeccionar el modelo
 window.anchors = () => Object.fromEntries(names.map((n) => [n, S.anchors[n].toArray().map(r4)]));
 window.macros = async () => { for (const [n, v] of Object.entries(MACROS)) { setCam(v); S.render(); await save(n); } return 'ok'; };
 window.keys = async () => { for (let i = 0; i < ORDER.length; i++) { setCam(i); S.render(); await save('k-' + ORDER[i]); } return 'ok'; };

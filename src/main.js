@@ -231,6 +231,7 @@ function sync() {
   $$('[data-act]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.act === on));
   if (knob) knob.style.setProperty('--a', `${-135 + 270 * ui.dose}deg`);
   renderUI();
+  dirty = true; // las lucecitas del panel siguen al gel elegido
 }
 function selectGel(n) {
   ui.gel = n;
@@ -359,6 +360,23 @@ function placeHotspots(p, f) {
   }
   statusEl.style.opacity = Math.max(o, playing ? clamp(1 - Math.abs(p - pOf('display')) * 1.2) : 0);
 }
+// Lucecitas sobre 1·2·3: la del gel elegido se prende en naranja tenue. Se ven cuando se ve el panel
+// (la misma visibilidad que el display) y su tamaño sigue la distancia entre teclas en el cuadro.
+const leds = [1, 2, 3].map(() => {
+  const i = document.createElement('i');
+  i.className = 'gled';
+  $('.box .hots').appendChild(i);
+  return i;
+});
+function placeLeds(f) {
+  const a = anchorAt('key1', f), b = anchorAt('key2', f);
+  const s = Math.hypot(a[0] - b[0], a[1] - b[1]) / 60;
+  leds.forEach((el, i) => {
+    const [x, y] = anchorAt('gled' + (i + 1), f);
+    el.style.transform = `translate(${x}px, ${y}px) scale(${s.toFixed(3)})`;
+    el.style.opacity = ui.gel === i + 1 ? D.vis[f] : 0;
+  });
+}
 sync();
 
 // ---------- Dibujo ----------
@@ -386,6 +404,7 @@ function update() {
   drawCallouts(p, f);
   placeDisplay(f);
   placeHotspots(p, f);
+  placeLeds(f);
   stage.dataset.view = ORDER[Math.round(p)];
 }
 function frame() {

@@ -243,6 +243,8 @@ export async function createScene(canvas, { onReady, screenOff = false, pixelRat
     key2: mid('hard-textured-plastic-black-2').add(new THREE.Vector3(0, 0.003, 0)),
     key3: mid('hard-textured-plastic-black-3').add(new THREE.Vector3(0, 0.003, 0)),
     mode: mid('hard-textured-plastic-grey').add(new THREE.Vector3(0, 0.003, 0)),
+    // Lucecitas sobre las teclas 1·2·3 (en el modelo se llaman opaque-3, opaque-2 y opaque).
+    gled1: mid('opaque-3'), gled2: mid('opaque-2'), gled3: mid('opaque'),
     push: mid('hard-shiny-plastic-red').add(new THREE.Vector3(0, 0.003, 0)),
     led: displayPoint(0.108, 0.18), doseBar: displayPoint(0.16, 0.77), moo: displayPoint(0.49, 0.8),
     gel: displayPoint(0.84, 0.32), empty: displayPoint(0.792, 0.63), level: displayPoint(0.895, 0.72),
