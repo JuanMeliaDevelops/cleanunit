@@ -58,7 +58,7 @@ Modos (`CU_MODE`):
 
 | modo | qué hace |
 |---|---|
-| `keys` | un cuadro por plano, para revisar encuadre y luz (`CU_WIDTH=800`, `CU_SAMPLES=64` para que sea rápido) |
+| `keys` | un cuadro por plano: para revisar encuadre y luz (`CU_WIDTH=800`, `CU_SAMPLES=64`), o en 4K (`CU_WIDTH=3840`) para las fotos de reposo de la web |
 | `frames` | los 145 cuadros; si se corta, sigue desde el último |
 | `macros` | las 6 fotos de detalle |
 | `colors` | las 4 fotos de las tarjetas de color: pinta el cuerpo de cada color (metal de color con el hex de `src/views.js`) y al terminar lo deja en aluminio |
@@ -80,7 +80,8 @@ node tools/frames.mjs --stills "C:/Users/<vos>/Desktop/cleanunit_frames/v2/macro
 
 - El primero los pasa a webp con transparencia (1600 px para compu, 960 px para celular), en `assets/frames`.
 - El segundo hace lo mismo con las fotos sueltas.
-- Las fotos de color van recortadas al cuadrado central, de 960 px: `assets/img/color-<color>-960.webp`.
+- Planos 4K (`keys` con `CU_WIDTH=3840`): `node tools/frames.mjs --keys "<carpeta>/keys"` → `assets/frames/still`. La web los muestra cuando el scroll se frena en cada plano, así se leen las marcas chicas (1·2·3, MODE, PUSH).
+- Fotos de color: renderizalas con la luz clara y sin sombra en el piso (`CU_STUDIO=<ruta>/keyshot/cu-studio-light.hdr`, `CU_SHADOWS=False`, `CU_WIDTH=3840`), porque van sobre fondo claro y con el estudio oscuro el aluminio sale gris oscuro. Después `node tools/lineup.mjs "<carpeta>/colors"` las recorta con el mismo recuadro → `assets/img/lineup-<color>.webp`.
 - Los datos de cada cuadro (flechas, teclas, display) salen de `tools/dev/frames.html` → `renderAll({ images: false })`, que guarda `frames.json`.
 
 ## El film del producto (animación en KeyShot)
@@ -99,3 +100,4 @@ Guion sugerido: unos 30 s, 1920 × 1080, 24 fps, con la misma luz `cu-studio.hdr
 | 6 | PUSH y corte al pico desde abajo | Translation de PUSH | `push.mp4` (moo!) | 5 s |
 | 7 | Atrás: gira la rueda y sale una cápsula | Rotation + Translation | `empty.mp4` | 5 s |
 | 8 | Cierre: producto entero, chico, en el charco de luz | — | reposo | 3 s |
+- Un solo plano en 4K: `CU_MODE="keys"` con `CU_ONLY="hero"` (lista separada por comas).

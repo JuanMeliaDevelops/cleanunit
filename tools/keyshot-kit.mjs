@@ -149,8 +149,8 @@ def studio():
     env.setBrightness(1.0)
     env.setRotation(0.0)
     env.setBackgroundColor((0.0, 0.0, 0.0))
-    env.setGroundShadows(True)
-    env.setOcclusionGroundShadows(True)
+    env.setGroundShadows(SHADOWS)
+    env.setOcclusionGroundShadows(SHADOWS)
     env.setGroundReflections(False)
     try:
         lux.getActiveImageStyle().setDenoise(DENOISE)
@@ -184,6 +184,8 @@ def body_color(hexcode):
         if n.getID() in BODY_PARTS:
             n.setMaterial(BODY)
 SAMPLES = opt("CU_SAMPLES", SAMPLES, int)
+SHADOWS = opt("CU_SHADOWS", True, lambda v: v not in ("0", "false", "False", ""))   # sombra en el piso (las fotos de color van sin)
+ONLY = [v for v in opt("CU_ONLY", "").split(",") if v]   # MODE = "keys": solo estos planos (ej. "hero")
 
 if MODE in ("test", "frames", "color", "colors", "keys", "macros"):
     studio()
@@ -207,6 +209,8 @@ elif MODE == "test":
 elif MODE == "keys":
     # Un cuadro por plano, en el ancho final: para revisar encuadre y luz antes del render largo.
     for name, c in VIEWS.items():
+        if ONLY and name not in ONLY:
+            continue
         apply(c)
         render(os.path.join(OUT, "keys", name + ".png"), SAMPLES)
         print("plano", name)

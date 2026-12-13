@@ -37,6 +37,7 @@
   <header class="top">
     <a class="wordmark" href="/" aria-label="CLEANUNIT_1, top of the page">cleanunit_1</a>
     <nav>
+      <a href="#colors">colors</a>
       <a href="#film">film</a>
       <a href="#specs">specs</a>
       <a href="#behind">behind the concept</a>
@@ -53,7 +54,6 @@
           <img class="poster" src="/assets/frames/960/f000.webp" srcset="/assets/frames/960/f000.webp 960w, /assets/frames/1600/f000.webp 1600w" sizes="100vw" width="1600" height="900" alt="" fetchpriority="high">
           <canvas role="img" aria-label="CLEANUNIT_1, turning as you scroll to show each part"></canvas>
           <div class="disp" aria-hidden="true">
-            <video class="idle" src="/assets/video/interface.mp4" muted loop playsinline preload="metadata" width="830" height="300"></video>
             <video class="action" muted playsinline preload="none" width="830" height="300"></video>
           </div>
           <div class="callouts" aria-hidden="true"><svg></svg><div class="labels"></div></div>
@@ -104,13 +104,13 @@
           <p class="label"><b>05</b> physical controls</p>
           <h2>controls you learn by feel.</h2>
           <p>turn the dose. pick gel 1, 2 or 3. hit push. like any other instrument on your desk.</p>
-          <p class="try">try it: tap the keys on the product, or here.</p>
-          <div class="controls" role="group" aria-label="Try it">
-            <button type="button" data-act="power" aria-pressed="false">power</button>
-            <button type="button" data-act="dose" aria-pressed="false">dose</button>
-            <button type="button" data-act="gel" aria-pressed="false">1 · 2 · 3</button>
-            <button type="button" data-act="push" aria-pressed="false" class="orange">push</button>
-            <button type="button" data-act="empty" aria-pressed="false">empty</button>
+          <p class="try">try it: tap the keys on the product, or here. drag the dose knob sideways.</p>
+          <div class="deck" role="group" aria-label="Try the controls">
+            <div class="grp"><p>gel selection</p><div><button type="button" data-gel="1" aria-pressed="false">1</button><button type="button" data-gel="2" aria-pressed="true">2</button><button type="button" data-gel="3" aria-pressed="false">3</button></div></div>
+            <div class="grp"><p>dose</p><div><button type="button" data-dose="-1" aria-label="Less gel">−</button><button type="button" data-dose="1" aria-label="More gel">+</button></div></div>
+            <div class="grp"><p>mode</p><div><button type="button" data-mode aria-pressed="false" class="wide">auto</button></div></div>
+            <div class="grp"><p>dispense</p><div><button type="button" data-act="push" aria-pressed="false" class="orange wide">push</button><button type="button" data-act="sensor" aria-pressed="false" class="wide">hand under</button></div></div>
+            <div class="grp"><p>demo</p><div><button type="button" data-act="power" aria-pressed="false" class="wide">power on</button><button type="button" data-act="empty" aria-pressed="false" class="wide">empty gel</button></div></div>
           </div>
         </article>
 
@@ -118,32 +118,42 @@
           <p class="label"><b>06</b> display</p>
           <h2>hardened glass. a cow inside.</h2>
           <p>a high resolution flush display shows the dose, the gel and how much is left. every push ends with a moo!</p>
-          <div class="controls" role="group" aria-label="Try the display">
-            <button type="button" data-act="power" aria-pressed="false">power</button>
-            <button type="button" data-act="dose" aria-pressed="false">dose</button>
-            <button type="button" data-act="gel" aria-pressed="false">1 · 2 · 3</button>
-            <button type="button" data-act="push" aria-pressed="false" class="orange">push</button>
-            <button type="button" data-act="empty" aria-pressed="false">empty</button>
+          <p class="try">pick a gel, set the dose. then hit push, or put your hand under.</p>
+          <div class="deck" role="group" aria-label="Try the display">
+            <div class="grp"><p>gel selection</p><div><button type="button" data-gel="1" aria-pressed="false">1</button><button type="button" data-gel="2" aria-pressed="true">2</button><button type="button" data-gel="3" aria-pressed="false">3</button></div></div>
+            <div class="grp"><p>dose</p><div><button type="button" data-dose="-1" aria-label="Less gel">−</button><button type="button" data-dose="1" aria-label="More gel">+</button></div></div>
+            <div class="grp"><p>mode</p><div><button type="button" data-mode aria-pressed="false" class="wide">auto</button></div></div>
+            <div class="grp"><p>dispense</p><div><button type="button" data-act="push" aria-pressed="false" class="orange wide">push</button><button type="button" data-act="sensor" aria-pressed="false" class="wide">hand under</button></div></div>
+            <div class="grp"><p>demo</p><div><button type="button" data-act="power" aria-pressed="false" class="wide">power on</button><button type="button" data-act="empty" aria-pressed="false" class="wide">empty gel</button></div></div>
           </div>
         </article>
 
         <article class="step" data-p="6" data-side="left">
-          <p class="label"><b>07</b> colors</p>
-          <h2>more colors, more style.</h2>
-          <p>choose the perfect match for your setup.</p>
-          <div class="swatches" role="group" aria-label="See a color">
-            <button type="button" data-color="white" aria-pressed="false" style="--c:#d9d9d6">aluminium</button>
-            <button type="button" data-color="carbon-black" aria-pressed="false" style="--c:#3b3b3c">carbon black</button>
-            <button type="button" data-color="midnight-blue" aria-pressed="false" style="--c:#1f3b5c">midnight blue</button>
-            <button type="button" data-color="silver-purple" aria-pressed="false" style="--c:#3a2541">silver purple</button>
-          </div>
+          <p class="label"><b>07</b> the whole unit</p>
+          <h2>one unit. a calmer desk.</h2>
+          <p>gel, dose and a soft place for your gear, in 140 mm of desk. now pick your color.</p>
         </article>
+      </div>
+    </section>
+
+    <section class="colors" id="colors" aria-labelledby="colors-title">
+      <header class="sec-head reveal">
+        <p class="label"><b>08</b> colors</p>
+        <h2 id="colors-title">more colors, more style.</h2>
+        <p>the raw aluminium you just saw, or one of three colors. tap one to bring it forward.</p>
+      </header>
+      <div class="lineup reveal">
+        <ul role="group" aria-label="Pick a color">
+          <li><button type="button" data-color="carbon-black" aria-pressed="false" style="--c:#3b3b3c"><img src="/assets/img/lineup-carbon-black.webp" width="664" height="960" loading="lazy" decoding="async" alt="CLEANUNIT_1 in carbon black"><span class="name">carbon black</span></button></li>
+          <li><button type="button" data-color="midnight-blue" aria-pressed="true" style="--c:#1f3b5c"><img src="/assets/img/lineup-midnight-blue.webp" width="664" height="960" loading="lazy" decoding="async" alt="CLEANUNIT_1 in midnight blue"><span class="name">midnight blue</span></button></li>
+          <li><button type="button" data-color="silver-purple" aria-pressed="false" style="--c:#4a2f55"><img src="/assets/img/lineup-silver-purple.webp" width="664" height="960" loading="lazy" decoding="async" alt="CLEANUNIT_1 in silver purple"><span class="name">silver purple</span></button></li>
+        </ul>
       </div>
     </section>
 
     <section class="film" id="film">
       <header class="sec-head reveal">
-        <p class="label"><b>08</b> see it in action</p>
+        <p class="label"><b>09</b> see it in action</p>
         <h2>power on. pick a gel. push.</h2>
         <p>the full interface, from the boot logo to the last drop. every dispense ends the same way: <span class="moo">moo!</span></p>
       </header>
@@ -155,53 +165,38 @@
 
     <section class="details" aria-labelledby="details-title">
       <header class="sec-head reveal">
-        <p class="label"><b>09</b> details</p>
+        <p class="label"><b>10</b> details</p>
         <h2 id="details-title">made to be touched.</h2>
-        <p>an aluminium body, a knurled dose knob and one orange key. every part you reach for has its own feel.</p>
+        <p>an aluminium body, a knurled dose knob and one orange key. every part you reach for has its own feel. tap a photo to see it full size.</p>
       </header>
       <div class="macros">
-        <figure class="wide reveal">
+        <figure class="wide reveal" data-full="/assets/img/m-push-full.webp">
           <img src="/assets/img/m-push-960.webp" srcset="/assets/img/m-push-960.webp 960w, /assets/img/m-push.webp 1600w" sizes="100vw" width="1600" height="900" loading="lazy" alt="Close-up of the gel keys 1, 2 and 3, the mode key and the orange PUSH key">
           <figcaption><p class="label">push</p><span>one orange key. you can’t miss it.</span></figcaption>
         </figure>
-        <figure class="reveal">
+        <figure class="reveal" data-full="/assets/img/m-dose-full.webp">
           <img src="/assets/img/m-dose-960.webp" srcset="/assets/img/m-dose-960.webp 960w, /assets/img/m-dose.webp 1600w" sizes="(max-width: 759px) 100vw, 50vw" width="1600" height="900" loading="lazy" alt="Close-up of the knurled dose knob">
           <figcaption><p class="label">dose</p><span>knurled knob, four steps.</span></figcaption>
         </figure>
-        <figure class="reveal">
+        <figure class="reveal" data-full="/assets/img/m-wheel-full.webp">
           <img src="/assets/img/m-wheel-960.webp" srcset="/assets/img/m-wheel-960.webp 960w, /assets/img/m-wheel.webp 1600w" sizes="(max-width: 759px) 100vw, 50vw" width="1600" height="900" loading="lazy" alt="Close-up of the capsule ejection wheel on the side">
           <figcaption><p class="label">ejection wheel</p><span>turn to release a capsule.</span></figcaption>
         </figure>
-        <figure class="wide reveal">
+        <figure class="wide reveal" data-full="/assets/img/m-capsules-full.webp">
           <img src="/assets/img/m-capsules-960.webp" srcset="/assets/img/m-capsules-960.webp 960w, /assets/img/m-capsules.webp 1600w" sizes="100vw" width="1600" height="900" loading="lazy" alt="The three gel capsules seen from above and behind">
           <figcaption><p class="label">gel capsules ×3</p><span>they slide in from the back.</span></figcaption>
         </figure>
-        <figure class="reveal">
+        <figure class="reveal" data-full="/assets/img/m-nozzle-full.webp">
           <img src="/assets/img/m-nozzle-960.webp" srcset="/assets/img/m-nozzle-960.webp 960w, /assets/img/m-nozzle.webp 1600w" sizes="(max-width: 759px) 100vw, 50vw" width="1600" height="900" loading="lazy" alt="The copper gel nozzle seen from below">
           <figcaption><p class="label">dispenser</p><span>hands go under, the dose comes down.</span></figcaption>
         </figure>
-        <figure class="reveal">
+        <figure class="reveal" data-full="/assets/img/m-mat-full.webp">
           <img src="/assets/img/m-mat-960.webp" srcset="/assets/img/m-mat-960.webp 960w, /assets/img/m-mat.webp 1600w" sizes="(max-width: 759px) 100vw, 50vw" width="1600" height="900" loading="lazy" alt="The curved base of the body with the microfiber mat">
           <figcaption><p class="label">microfiber mat</p><span>one c-shaped profile. a soft place for your gear.</span></figcaption>
         </figure>
       </div>
     </section>
 
-    <section class="colorways" aria-labelledby="colors-title">
-      <div class="inner">
-        <header class="sec-head reveal">
-          <p class="label">colors</p>
-          <h2 id="colors-title">four colors.</h2>
-          <p>same aluminium body, four finishes for four kinds of desks.</p>
-        </header>
-        <ul>
-          <li class="reveal" data-color="white"><div class="pic"><img src="/assets/img/color-white-960.webp" width="960" height="960" loading="lazy" alt="CLEANUNIT_1 in aluminium"></div><p class="name"><b>aluminium</b><i style="--c:#d9d9d6">#d9d9d6</i></p></li>
-          <li class="reveal" data-color="carbon-black"><div class="pic"><img src="/assets/img/color-carbon-black-960.webp" width="960" height="960" loading="lazy" alt="CLEANUNIT_1 in carbon black"></div><p class="name"><b>carbon black</b><i style="--c:#3b3b3c">#3b3b3c</i></p></li>
-          <li class="reveal" data-color="midnight-blue"><div class="pic"><img src="/assets/img/color-midnight-blue-960.webp" width="960" height="960" loading="lazy" alt="CLEANUNIT_1 in midnight blue"></div><p class="name"><b>midnight blue</b><i style="--c:#1f3b5c">#1f3b5c</i></p></li>
-          <li class="reveal" data-color="silver-purple"><div class="pic"><img src="/assets/img/color-silver-purple-960.webp" width="960" height="960" loading="lazy" alt="CLEANUNIT_1 in silver purple"></div><p class="name"><b>silver purple</b><i style="--c:#3a2541">#3a2541</i></p></li>
-        </ul>
-      </div>
-    </section>
 
     <section class="dimensions" aria-labelledby="dim-title">
       <header class="sec-head reveal">
@@ -240,7 +235,7 @@
           <h3>build</h3>
           <ul>
             <li>aluminium body</li>
-            <li>4 colors: aluminium, carbon black, midnight blue, silver purple</li>
+            <li>raw aluminium + 3 colors: carbon black, midnight blue, silver purple</li>
           </ul>
         </div>
         <div>
@@ -314,8 +309,23 @@
   </main>
 
   <footer class="foot">
-    <p>CLEANUNIT_1 is a student concept by <a href="https://bymeliadesign.com/">Juani Melia</a>. It is not a real product and has no relation with, nor endorsement from, teenage engineering.</p>
-    <p>© 2026 Juani Melia</p>
+    <p class="label">unofficial concept</p>
+    <p class="big">by jm<span>.</span></p>
+    <div class="row">
+      <p>CLEANUNIT_1 is a student concept by <a href="https://bymeliadesign.com/">Juani Melia</a>, inspired by the design language of teenage engineering. it is not a real product, and it is not affiliated with, made by or endorsed by teenage engineering.</p>
+      <p>© 2026 Juani Melia · <a href="https://bymeliadesign.com/">bymeliadesign.com</a></p>
+    </div>
   </footer>
+
+  <!-- Música de fondo: se genera en el navegador (src/sound.js), arranca solo si la tocás. -->
+  <dialog class="lightbox" aria-label="Photo, full size">
+    <img alt="">
+    <p class="cap"></p>
+    <button type="button" class="lb-close" aria-label="Close">close</button>
+    <button type="button" class="lb-prev" aria-label="Previous photo">←</button>
+    <button type="button" class="lb-next" aria-label="Next photo">→</button>
+  </dialog>
+
+  <button class="music" type="button" aria-pressed="false" aria-label="Play background music" title="music"><svg class="note" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/><path class="slash" d="M3 3l18 18"/></svg><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
 </body>
 </html>

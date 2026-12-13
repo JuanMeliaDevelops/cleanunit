@@ -13,7 +13,7 @@ export const FPT = 24; // cuadros por transición entre dos planos
 // En la web: fx = dónde está el producto en el cuadro (0..1, para centrarlo en el celular),
 // pool = charco de luz detrás del producto [x, y, radio] en fracciones del cuadro.
 export const VIEWS = {
-  hero:    { az: -28, el: 4,   d: 0.44, t: [0.055, 0.135, -0.012], fov: 34, fx: 0.36, pool: [0.36, 0.78, 0.42] },
+  hero:    { az: -28, el: 9,   d: 0.6,  t: [0.068, 0.122, -0.01], fov: 34, fx: 0.37, pool: [0.37, 0.84, 0.42] },
   side:    { az: 94,  el: 5,   d: 0.56, t: [0, 0.122, 0.03],      fov: 30, fx: 0.58, pool: [0.6, 0.8, 0.36] },
   back:    { az: 210, el: 28,  d: 0.46, t: [-0.05, 0.13, 0.016],  fov: 30, fx: 0.38, pool: [0.38, 0.74, 0.4] },
   under:   { az: 24,  el: -14, d: 0.27, t: [0, 0.13, 0.03],       fov: 34, fx: 0.52, pool: [0.52, 0.5, 0.5] },
@@ -57,9 +57,9 @@ export const CALLOUTS = {
     { text: 'PUSH', from: ['push'], to: [0.53, 0.7] },
   ],
   display: [
-    { text: 'STATUS LED', from: ['led'], to: [0.17, 0.2], pill: true },
-    { text: 'DOSE REGULATOR', from: ['doseBar'], to: [0.17, 0.42], pill: true },
-    { text: 'DISPENSE ANIMATION', from: ['moo'], to: [0.57, 0.1], pill: true },
+    { text: 'STATUS LED', from: ['led'], to: [0.17, 0.14], pill: true },
+    { text: 'DOSE REGULATOR', from: ['doseBar'], to: [0.17, 0.3], pill: true },
+    { text: 'DISPENSE ANIMATION', from: ['moo'], to: [0.68, 0.1], pill: true },
     { text: 'SELECTED GEL', from: ['gel'], to: [0.9, 0.18], pill: true },
     { text: 'EMPTY GEL', from: ['empty'], to: [0.9, 0.32], pill: true, small: true },
     { text: 'GEL LEVEL', from: ['level'], to: [0.9, 0.46], pill: true, small: true },
@@ -68,10 +68,11 @@ export const CALLOUTS = {
 
 // Teclas que se pueden tocar en el producto (vistas panel y display).
 export const HOTSPOTS = [
-  { anchor: 'dose', action: 'dose', label: 'Turn the dose' },
-  { anchor: 'key1', action: 'gel', label: 'Gel 1' },
-  { anchor: 'key2', action: 'gel', label: 'Gel 2' },
-  { anchor: 'key3', action: 'gel', label: 'Gel 3' },
+  { anchor: 'dose', action: 'dose', label: 'Dose knob: drag sideways or use the arrow keys' },
+  { anchor: 'key1', action: 'gel', arg: 1, label: 'Gel 1' },
+  { anchor: 'key2', action: 'gel', arg: 2, label: 'Gel 2' },
+  { anchor: 'key3', action: 'gel', arg: 3, label: 'Gel 3' },
+  { anchor: 'mode', action: 'mode', label: 'Mode: automatic or manual dose' },
   { anchor: 'push', action: 'push', label: 'Push' },
 ];
 

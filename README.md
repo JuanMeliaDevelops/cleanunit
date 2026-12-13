@@ -21,10 +21,13 @@ Archivos:
 - `src/views.js`: los planos (cámara, encuadre, luz de fondo), las macros, las flechas y las teclas. Todo sale de acá.
 - `src/main.js`: la web. Elige el cuadro según el scroll, encuadra el plano en la pantalla, dibuja las flechas, apoya el video sobre el display y dispara los clips (`assets/video/clips`).
 - `keyshot/cleanunit_frames.py`: script de KeyShot con la cámara exacta de cada cuadro y de cada macro. Se genera con `npm run keyshot`.
-- `keyshot/cu-studio.hdr`: la luz de estudio. Se genera con `tools/studio-hdr.mjs`.
+- `keyshot/cu-studio.hdr`: la luz de estudio. Se genera con `tools/studio-hdr.mjs`. `cu-studio-light.hdr` es la versión clara, para las fotos de color.
+- `src/sound.js`: los sonidos de las teclas (bips cortos de sintetizador) y la música de fondo, sintetizados en el navegador (no hay archivos de audio).
+- `src/display.js`: el display en vivo (gel elegido, dosis, modo automático o manual, nivel de cada cápsula), dibujado en SVG sobre el vidrio. Los videos de `assets/video/clips` quedan para encender, dispensar y la cápsula vacía.
 - `keyshot/ESTILO-TE.md`: cómo muestra TE sus productos y qué tomamos.
 - `tools/dev/frames.html` + `src/dev/frames.js`: réplica en three.js para probar planos y generar `frames.json`.
-- `tools/frames.mjs`: pasa los PNG de KeyShot a webp de 1600 y 960 px.
+- `tools/frames.mjs`: pasa los PNG de KeyShot a webp de 1600 y 960 px, y los planos 4K de reposo a 2880 px.
+- `tools/lineup.mjs`: recorta las fotos de color con el mismo recuadro para la sección de colores (la web muestra carbon black, midnight blue y silver purple).
 
 ## Comandos
 
@@ -34,7 +37,9 @@ npm run build                     # src/ → js/app.js
 npm run dev                       # http://localhost:5190
 npm run keyshot                   # regenera el script de KeyShot (después de tocar src/views.js)
 npm run frames -- "<carpeta>"     # PNG de KeyShot → assets/frames
-npm run frames -- --stills "<carpeta>" assets/img   # fotos sueltas (macros, colores) → webp
+npm run frames -- --stills "<carpeta>" assets/img   # fotos sueltas (macros) → webp
+npm run frames -- --keys "<carpeta>/keys"            # planos 4K → assets/frames/still (se ven al frenar el scroll)
+node tools/lineup.mjs "<carpeta>/colors"             # fotos de color → assets/img/lineup-*.webp
 ```
 
 Probar planos sin KeyShot:

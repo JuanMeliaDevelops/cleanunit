@@ -4,6 +4,7 @@
 // La transparencia se comprime con pérdida (alphaQuality): sin eso, el ruido de la sombra triplica el peso.
 //   node tools/frames.mjs "C:/Users/.../Desktop/cleanunit_frames/v2"
 // Fotos sueltas (macros): node tools/frames.mjs --stills <carpeta> <salida en assets/img>
+// Planos 4K para el reposo: node tools/frames.mjs --keys "C:/Users/.../Desktop/cleanunit_frames/hires/keys"
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -17,15 +18,29 @@ const kbOf = (dir) => Math.round(fs.readdirSync(dir).reduce((t, f) => t + fs.sta
 const save = (src, width, dest) => sharp(src).resize(width).webp(WEBP).toFile(dest);
 
 if (process.argv[2] === '--stills') {
-  // Cada PNG → <nombre>.webp (1600) y <nombre>-960.webp, con transparencia.
+  // Cada PNG → <nombre>.webp (1600), <nombre>-960.webp y <nombre>-full.webp (ancho original, para verla en grande).
   const [src, dest] = [path.resolve(process.argv[3]), path.join(ROOT, process.argv[4] || 'assets/img')];
   fs.mkdirSync(dest, { recursive: true });
   for (const f of fs.readdirSync(src).filter((f) => f.endsWith('.png'))) {
     const name = f.replace(/\.png$/, '');
     await save(path.join(src, f), SIZES[0], path.join(dest, name + '.webp'));
     await save(path.join(src, f), SIZES[1], path.join(dest, name + '-960.webp'));
+    await sharp(path.join(src, f)).webp({ quality: 84, alphaQuality: 75, effort: 6 }).toFile(path.join(dest, name + '-full.webp'));
     console.log(name);
   }
+  process.exit(0);
+}
+
+if (process.argv[2] === '--keys') {
+  // Planos 4K (MODE = "keys", CU_WIDTH=3840) → assets/frames/still/<plano>.webp de 2880: la web los muestra
+  // cuando el scroll se frena en cada plano, para que se lean las marcas chicas del producto.
+  const src = path.resolve(process.argv[3]);
+  const dest = path.join(OUT, 'still');
+  fs.mkdirSync(dest, { recursive: true });
+  for (const f of fs.readdirSync(src).filter((f) => f.endsWith('.png') && fs.statSync(path.join(src, f)).size > 0)) {
+    await sharp(path.join(src, f)).resize(2880).webp({ quality: 86, alphaQuality: 75, effort: 6 }).toFile(path.join(dest, f.replace('.png', '.webp')));
+  }
+  console.log(`still: ${kbOf(dest)} KB`);
   process.exit(0);
 }
 

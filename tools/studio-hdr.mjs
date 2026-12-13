@@ -1,6 +1,7 @@
 // Genera la luz de estudio tipo TE como HDR propio (equirectangular, Radiance .hdr):
 // fondo negro, un softbox grande arriba y atrás, dos filos finos atrás a los costados y un relleno suave adelante.
 // Uso: node tools/studio-hdr.mjs [salida.hdr] [json con luces para pruebas]
+//      HDR_SKY=light node tools/studio-hdr.mjs keyshot/cu-studio-light.hdr   (estudio claro)
 import fs from 'fs';
 
 const W = 1024, H = 512;
@@ -18,7 +19,11 @@ const LIGHTS = process.argv[3] ? JSON.parse(fs.readFileSync(process.argv[3], 'ut
   { az: -10, el: -16, w: 110, h: 26, e: 0.55, soft: 1 },         // charco de luz en el piso, adelante: lo refleja el frente
 ];
 // Cielo del estudio: gris que sube hacia arriba; por debajo del horizonte casi negro (el metal toma un degradé).
-const SKY = (el) => (el > 0 ? 0.05 + 0.16 * Math.sin((el * Math.PI) / 180) : 0.012);
+// HDR_SKY=light: estudio claro, como un ciclorama de papel (fotos de las tarjetas de color, que van sobre fondo claro).
+const LIGHT = process.env.HDR_SKY === 'light';
+const SKY = LIGHT
+  ? (el) => (el > 0 ? 0.55 + 0.35 * Math.sin((el * Math.PI) / 180) : 0.42)
+  : (el) => (el > 0 ? 0.05 + 0.16 * Math.sin((el * Math.PI) / 180) : 0.012);
 const AMBIENT = 0;
 // Mapeo de KeyShot (calibrado con luces de color): el centro de la imagen es el frente y el giro va al revés que en la web.
 const U_DIR = +(process.env.HDR_UDIR ?? -1), U_OFF = +(process.env.HDR_UOFF ?? 0);
