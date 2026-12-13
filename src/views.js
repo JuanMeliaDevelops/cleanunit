@@ -23,6 +23,13 @@ export const VIEWS = {
 };
 export const ORDER = Object.keys(VIEWS);
 
+// En compu el cuadro se corre de costado para que el producto quede del lado libre del texto:
+// [punto del recorrido, corrimiento en fracciones del ancho de la pantalla]. En el celular no se usa.
+// Paradas del recorrido que no son un plano (el texto frena entre dos vistas): también llevan foto 4K.
+export const STOPS = { touch: 0.5 };
+
+export const SHIFT = [[0, 0], [0.5, 0.14], [1, 0], [3, 0], [4, 0.3], [5, 0.04], [6, 0.08]];
+
 // Planos macro para la sección de detalles (fotos sueltas, 16:9). Mismo formato que VIEWS.
 export const MACROS = {
   'm-push':     { az: 24,  el: 34, d: 0.13, t: [0.03, 0.2, 0.034],     fov: 30 },
@@ -31,6 +38,7 @@ export const MACROS = {
   'm-capsules': { az: 186, el: 64, d: 0.17, t: [-0.007, 0.2, -0.056],  fov: 30 },
   'm-nozzle':   { az: 14,  el: -22, d: 0.14, t: [-0.006, 0.165, 0.016], fov: 34 },
   'm-mat':      { az: 34,  el: 22, d: 0.17, t: [0.035, 0.03, 0.03], fov: 30 },
+  'm-rear':     { az: 204, el: 14, d: 0.12, t: [-0.064, 0.013, -0.06], fov: 30 },
 };
 export const FRAMES = (ORDER.length - 1) * FPT + 1;
 
@@ -47,7 +55,7 @@ export const COLORS = [
 
 // Flechas de cada plano. to = punto de la etiqueta dentro del cuadro (0..1; en pantallas angostas se acomoda).
 export const CALLOUTS = {
-  side: [{ text: 'CAPSULE EJECTION WHEEL', from: ['wheel'], to: [0.86, 0.3] }],
+  side: [{ text: 'CAPSULE EJECT BUTTON', from: ['wheel'], to: [0.86, 0.3] }],
   back: [{ text: 'GEL CAPSULES ×3', from: ['capsule1', 'capsule2', 'capsule3'], to: [0.64, 0.12] }],
   under: [{ text: 'GEL DISPENSER', from: ['nozzle'], to: [0.86, 0.44] }],
   panel: [

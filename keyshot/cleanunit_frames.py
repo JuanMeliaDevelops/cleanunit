@@ -10,7 +10,7 @@
 #   MODE = "cameras"  crea cámaras guardadas (cu_hero, cu_side, ...) para mirar cada vista.
 #   MODE = "test"     renderiza las 7 vistas rápido en <OUT>/test.
 #   MODE = "keys"     renderiza las 7 vistas en <OUT>/keys con la luz y calidad finales.
-#   MODE = "macros"   renderiza las 6 fotos de detalle en <OUT>/macros.
+#   MODE = "macros"   renderiza las 7 fotos de detalle en <OUT>/macros.
 #   MODE = "frames"   renderiza los 145 cuadros del recorrido (f000.png ... f144.png).
 #                     Si se corta, volvé a correrlo: sigue desde donde quedó.
 #   MODE = "colors"   pinta el cuerpo de cada color y renderiza las fotos de las tarjetas (<OUT>/colors/c-<color>.png).
@@ -49,6 +49,7 @@ VIEWS = {
     "panel": [292.818,397.12,266.522,214.7,185,26.1,28],
     "display": [122.7,515.099,126.967,122.7,205,14.1,30],
     "colors": [-308.19,339.826,806.386,152.7,110,8.1,24],
+    "touch": [500.236,192.684,500.903,186.7,122,18.1,32],
 }
 
 FRAMES = [
@@ -209,6 +210,7 @@ MACROS = {
     "m-capsules": [137.91,352.795,-122.015,145.7,200,-47.9,30],
     "m-nozzle": [178.103,112.555,150.05,146.7,165,24.1,34],
     "m-mat": [275.841,93.683,168.774,187.7,30,38.1,30],
+    "m-rear": [41.341,42.031,-158.269,88.7,13,-51.9,30],
 }
 
 
@@ -326,7 +328,7 @@ SAMPLES = opt("CU_SAMPLES", SAMPLES, int)
 SHADOWS = opt("CU_SHADOWS", True, lambda v: v not in ("0", "false", "False", ""))   # sombra en el piso (las fotos de color van sin)
 ONLY = [v for v in opt("CU_ONLY", "").split(",") if v]   # MODE = "keys": solo estos planos (ej. "hero")
 
-if MODE in ("test", "frames", "color", "colors", "keys", "macros"):
+if MODE in ("test", "frames", "color", "colors", "keys", "macros", "eject"):
     studio()
 
 if MODE == "cameras":
@@ -354,8 +356,75 @@ elif MODE == "keys":
         render(os.path.join(OUT, "keys", name + ".png"), SAMPLES)
         print("plano", name)
 
+elif MODE == "eject":
+    # Las cápsulas son placas verticales en la espalda: expulsar = subir. Por cada cápsula (CU_EJECT_CAPS),
+    # EJECT_N cuadros de 0 a EJECT_MM milímetros, con freno al final, desde la vista "back".
+    # La pieza se mueve solo en esta sesión y vuelve a su lugar; el .bip no se guarda.
+    import luxmath
+    EJECT_N = opt("CU_EJECT_N", 12, int)
+    EJECT_MM = opt("CU_EJECT_MM", 70.0, float)
+    EJECT_CAPS = [int(v) for v in opt("CU_EJECT_CAPS", "1,2,3").split(",")]   # 1 = gel 1 (la de menor x)
+    def mat_of(n):
+        try:
+            return n.getMaterial()
+        except Exception:
+            return ""
+    # El modelo visible usa "Glass Basic Black #2" en las cápsulas; las copias ocultas usan #1.
+    groups = [n for n in lux.getSceneTree().find(name="Cartuchos") if mat_of(n) == "Glass Basic Black #2"] or [n for n in lux.getSceneTree().find(name="Cartuchos")]
+    caps = list(groups[0].getChildren())
+    def cx(n):
+        c = n.getCenter()
+        try:
+            return c[0]
+        except Exception:
+            return c.x
+    caps.sort(key=cx)
+    print("capsulas x:", [round(cx(c), 1) for c in caps])
+    def vec(c):
+        try:
+            return (c[0], c[1], c[2])
+        except Exception:
+            return (c.x, c.y, c.z)
+    def shift(cap, v):
+        cap.applyTransform(luxmath.Matrix().makeIdentity().translate(luxmath.Vector(tuple(v))))
+    # La pieza tiene sus propios ejes (los del CAD): se mide qué eje local la lleva hacia arriba en la escena.
+    def up_axis(cap):
+        best = None
+        for k in range(3):
+            v = [0.0, 0.0, 0.0]
+            v[k] = 10.0
+            c0 = vec(cap.getCenter())
+            shift(cap, v)
+            c1 = vec(cap.getCenter())
+            shift(cap, [-x for x in v])
+            d = [(c1[i] - c0[i]) / 10.0 for i in range(3)]
+            print("eje local", k, "mueve", [round(x, 2) for x in d])
+            if best is None or abs(d[1]) > abs(best[1]):
+                best = (k, d[1])
+        return best
+    def move(cap, mm):
+        k, s = up_axis.cache.setdefault(id(cap), up_axis(cap))
+        v = [0.0, 0.0, 0.0]
+        v[k] = mm / s
+        shift(cap, v)
+    up_axis.cache = {}
+    apply(VIEWS["back"])
+    for k in EJECT_CAPS:
+        cap = caps[k - 1]
+        at = 0.0
+        for i in range(EJECT_N):
+            t = i / float(EJECT_N - 1)
+            want = EJECT_MM * (1 - (1 - t) ** 3)    # sale rápido y frena
+            move(cap, want - at)
+            at = want
+            render(os.path.join(OUT, "eject", "c%d-e%02d.png" % (k, i)), SAMPLES)
+            print("eject", k, i, round(at, 1))
+        move(cap, -at)
+
 elif MODE == "macros":
     for name, c in MACROS.items():
+        if ONLY and name not in ONLY:
+            continue
         apply(c)
         render(os.path.join(OUT, "macros", name + ".png"), SAMPLES)
         print("macro", name)

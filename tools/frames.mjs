@@ -31,6 +31,17 @@ if (process.argv[2] === '--stills') {
   process.exit(0);
 }
 
+if (process.argv[2] === '--eject') {
+  // Cápsulas saliendo (MODE = "eject"): c<n>-e<i>.png → assets/frames/eject/{1600,960}/. El cuadro 0 es la cápsula
+  // en su lugar (igual al plano de atrás), así que no se sube.
+  const src = path.resolve(process.argv[3]);
+  const files = fs.readdirSync(src).filter((f) => /^c\d-e\d+\.png$/.test(f) && !/-e00\.png$/.test(f) && fs.statSync(path.join(src, f)).size > 0);
+  for (const s of SIZES) fs.mkdirSync(path.join(ROOT, 'assets/frames/eject', String(s)), { recursive: true });
+  await Promise.all(files.map((f) => Promise.all(SIZES.map((s) => save(path.join(src, f), s, path.join(ROOT, 'assets/frames/eject', String(s), f.replace('.png', '.webp')))))));
+  console.log(`${files.length} cuadros de cápsulas → assets/frames/eject`);
+  process.exit(0);
+}
+
 if (process.argv[2] === '--keys') {
   // Planos 4K (MODE = "keys", CU_WIDTH=3840) → assets/frames/still/<plano>.webp de 2880: la web los muestra
   // cuando el scroll se frena en cada plano, para que se lean las marcas chicas del producto.

@@ -27,6 +27,10 @@ Archivos:
 - `keyshot/ESTILO-TE.md`: cómo muestra TE sus productos y qué tomamos.
 - `tools/dev/frames.html` + `src/dev/frames.js`: réplica en three.js para probar planos y generar `frames.json`.
 - `tools/frames.mjs`: pasa los PNG de KeyShot a webp de 1600 y 960 px, y los planos 4K de reposo a 2880 px.
+- `SHIFT` en `src/views.js`: en compu corre el cuadro de costado en algunos puntos del recorrido, para que el producto quede del lado libre del texto (01, controles y display).
+- Cápsulas: `CU_MODE="eject"` renderiza cada cápsula subiendo desde la vista de atrás (`c<n>-e<i>.png`); `node tools/frames.mjs --eject <carpeta>/eject` los pasa a `assets/frames/eject`. La web los pasa ida y vuelta al tocar eject en 03.
+- `tools/te-logo.mjs <imagen> assets/img/te-logo.webp`: el logo de TE para el crédito del pie (claro sobre transparente, 96 px de alto).
+- `tools/dimensions.mjs <original> assets/img/dimensions.webp`: los planos de medidas como líneas claras sobre transparente (se ven sobre el fondo de la página sin recuadro).
 - `tools/lineup.mjs`: recorta las fotos de color con el mismo recuadro para la sección de colores (la web muestra carbon black, midnight blue y silver purple).
 
 ## Comandos

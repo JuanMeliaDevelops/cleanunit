@@ -1,7 +1,7 @@
 // Recorrido por scroll con cuadros renderizados en KeyShot (fondo transparente, 16:9, a pantalla completa):
 // el scroll elige el cuadro, detrás va un charco de luz que sigue al producto, las flechas salen de la posición
 // guardada de cada pieza y el video de la interfaz se apoya sobre el display. Las teclas disparan cada animación.
-import { VIEWS, ORDER, FPT, ASPECT, CALLOUTS, HOTSPOTS } from './views.js';
+import { VIEWS, ORDER, FPT, ASPECT, CALLOUTS, HOTSPOTS, SHIFT, STOPS } from './views.js';
 import { sounds, cueSound, startMusic, stopMusic, musicOn, level } from './sound.js';
 import { mountDisplay, render as renderUI, state as ui, doseName, cost } from './display.js';
 
@@ -57,13 +57,16 @@ function loadFrames() {
 // las marcas chicas del producto (1·2·3, MODE, PUSH). Se pide solo al acercarse y solo en pantallas grandes o densas.
 const stills = {};
 const wantsStill = () => rect.w * Math.min(devicePixelRatio, 3) > 1100;
-function loadStill(view) {
-  if (stills[view] !== undefined) return;
-  stills[view] = null;
+// Cuadros que tienen foto 4K: cada plano y cada parada intermedia (STOPS, por ejemplo el 01).
+const STILL_AT = Object.fromEntries([...ORDER.map((n, i) => [i * FPT, n]), ...Object.entries(STOPS).map(([n, p]) => [Math.round(p * FPT), n])]);
+const STILL_F = Object.keys(STILL_AT).map(Number);
+function loadStill(name) {
+  if (stills[name] !== undefined) return;
+  stills[name] = null;
   const im = new Image();
   im.decoding = 'async';
-  im.onload = () => { stills[view] = im; dirty = true; };
-  im.src = `/assets/frames/still/${ORDER[view]}.webp`;
+  im.onload = () => { stills[name] = im; dirty = true; };
+  im.src = `/assets/frames/still/${name}.webp`;
 }
 function nearest(f) {
   for (let d = 0; d < D.frames; d++) {
@@ -95,6 +98,15 @@ const viewLerp = (p, key) => {
   return Array.isArray(A) ? A.map((v, k) => lerp(v, B[k], t)) : lerp(A, B, t);
 };
 
+// Corrimiento horizontal del cuadro en compu, por tramos suaves entre los puntos de SHIFT.
+function shiftAt(p) {
+  for (let i = 0; i < SHIFT.length - 1; i++) {
+    const [p0, a] = SHIFT[i], [p1, b] = SHIFT[i + 1];
+    if (p <= p1) return lerp(a, b, ease(clamp((p - p0) / (p1 - p0))));
+  }
+  return SHIFT[SHIFT.length - 1][1];
+}
+
 // ---------- Dónde va el cuadro: cubre la pantalla; en el celular, franja de arriba centrada en el producto ----------
 function placeBox(p) {
   const W = innerWidth, H = innerHeight;
@@ -107,7 +119,7 @@ function placeBox(p) {
   } else {
     w = Math.max(W, H * ASPECT);
     h = w / ASPECT;
-    x = (W - w) / 2;
+    x = (W - w) / 2 + shiftAt(p) * W; // el producto se corre al lado libre del texto (SHIFT en views.js)
     y = (H - h) / 2;
   }
   rect = { x, y, w, h };
@@ -149,7 +161,7 @@ function drawCallouts(p, f) {
   const vx0 = -rect.x + pad, vx1 = -rect.x + innerWidth - pad;
   const vy0 = Math.max(-rect.y + 64, pad), vy1 = Math.min(-rect.y + innerHeight, h) - pad;
   for (const c of callouts) {
-    const o = clamp(1 - Math.abs(p - c.k) * 5);
+    const o = playing === 'full' ? 0 : clamp(1 - Math.abs(p - c.k) * 5);
     c.label.style.opacity = o;
     c.path.style.opacity = o;
     c.dots.forEach((d) => (d.style.opacity = o));
@@ -204,18 +216,20 @@ const GELS = ['BLUE', 'ORANGE', 'PINK'];
 const HUE = ['184deg', '0deg', '-57deg']; // las gotas del video son naranjas: se tiñen con el color del gel elegido
 const ready = () => `READY · GEL ${ui.gel} · ${ui.manual ? 'MANUAL DOSE' : 'DOSE ' + doseName()}`;
 const CLIPS = {
+  // El video completo de la interfaz (1:06), con sus tiempos medidos cuadro a cuadro.
+  full: [[0, 'POWER ON'], [2.4, 'HELLO.'], [7.7, 'READY · GEL 2 · DOSE MEDIUM'], [9.7, 'PUSH'], [10.3, 'DISPENSING · GEL 2 · MEDIUM DOSE'], [24, 'DONE. MOO!'],
+    [26.5, 'READY · GEL 2 · DOSE MEDIUM'], [30.7, 'DOSE → SHORT'], [35.6, 'DOSE → MEDIUM'], [38.5, 'DOSE → FULL'], [41.8, 'MODE → MANUAL DOSE'],
+    [46.6, 'GEL 1 · BLUE'], [49.4, 'GEL 3 · PINK'], [54.6, 'GEL 1 · BLUE'], [63.8, 'GEL 1 · EMPTY']],
   power: [[0, 'POWER ON'], [2.4, 'HELLO.']],
   push: [[0, 'PUSH'], [0.6, 'DISPENSING'], [14.2, 'DONE. MOO!']],
   empty: [[0, 'GEL 1 · LOW'], [2.2, 'GEL 1 · EMPTY'], [11, 'TURN THE WHEEL · SWAP THE CAPSULE']],
 };
 let via = 'push'; // push o sensor: se dispensa apretando PUSH o pasando la mano por debajo
-const cueText = (t) => (t === 'PUSH' && via === 'sensor' ? 'HAND DETECTED' : t === 'DISPENSING' ? `DISPENSING · GEL ${ui.gel} · ${ui.manual ? 'MANUAL' : doseName() + ' DOSE'}` : t);
-let lastCue = '';
-const setStatus = (t, sound = false) => {
-  statusEl.querySelector('b').textContent = t;
-  if (sound && t !== lastCue) cueSound(t);
-  lastCue = t;
-};
+const cueText = (t) => (playing !== 'push' ? t : t === 'PUSH' && via === 'sensor' ? 'HAND DETECTED' : t === 'DISPENSING' ? `DISPENSING · GEL ${ui.gel} · ${ui.manual ? 'MANUAL' : doseName() + ' DOSE'}` : t);
+const setStatus = (t) => { statusEl.querySelector('b').textContent = t; };
+// Cada marca del clip suena una sola vez: se lleva la cuenta por número de marca, no por el texto
+// (antes, tocar una tecla mientras dispensaba cambiaba el texto y el sonido se repetía encima).
+let cueI = -1, fresh = false;
 // Mensaje corto y vuelta al estado de reposo.
 function flash(text) {
   setStatus(text);
@@ -229,6 +243,9 @@ function sync() {
   $$('[data-mode]').forEach((b) => { b.setAttribute('aria-pressed', ui.manual); b.textContent = ui.manual ? 'manual' : 'auto'; });
   const on = playing === 'push' ? via : playing;
   $$('[data-act]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.act === on));
+  $$('[data-eject]').forEach((b) => b.setAttribute('aria-pressed', !!ej));
+  const fullBtn = $('.play[data-act="full"] span');
+  if (fullBtn) fullBtn.textContent = playing === 'full' ? 'stop the demo' : 'play the full demo';
   if (knob) knob.style.setProperty('--a', `${-135 + 270 * ui.dose}deg`);
   renderUI();
   dirty = true; // las lucecitas del panel siguen al gel elegido
@@ -247,10 +264,11 @@ function toggleMode() {
 }
 // La perilla: girarla para los costados mueve la dosis; un toque salta al paso siguiente.
 const STEPS = [0.12, 0.45, 1];
-function setDose(v) {
+function setDose(v, jump = false) {
   const before = Math.round(ui.dose * 10);
   ui.dose = Math.round(clamp(v, 0.05, 1) * 100) / 100;
-  if (Math.round(ui.dose * 10) !== before) sounds.detent();
+  if (jump) sounds.dose();
+  else if (Math.round(ui.dose * 10) !== before) sounds.detent();
   ui.manual = false;
   flash(`DOSE → ${doseName()}`);
   sync();
@@ -258,15 +276,14 @@ function setDose(v) {
 function stepDose(dir) {
   if (dir) return setDose(Math.round(ui.dose * 10) / 10 + dir * 0.1);
   const next = STEPS.find((s) => s > ui.dose + 0.01) ?? STEPS[0];
-  setDose(next);
-  sounds.dose();
+  setDose(next, true);
 }
 function push(from = 'push') {
   if (playing === 'push') return;
   via = from;
   const n = ui.gel;
   if (!ui.level[n - 1]) {
-    sounds.key(); sounds.empty();
+    sounds.empty();
     flash(`GEL ${n} · EMPTY · SWAP THE CAPSULE`);
     // Cápsula nueva al rato, para que se pueda seguir probando.
     setTimeout(() => { ui.level[n - 1] = 10; sounds.wheel(); flash(`NEW CAPSULE · GEL ${n} FULL`); sync(); }, 1900);
@@ -283,22 +300,43 @@ function control(name, arg) {
   else act(name);
 }
 function act(name) {
+  if (name === 'full' && playing === 'full') return stopClip();
   playing = name;
-  action.src = `/assets/video/clips/${name}.mp4`;
+  fresh = true; // hasta que cargue el clip nuevo, el tiempo del video es el del anterior
+  action.src = name === 'full' ? '/assets/video/interface-full.mp4' : `/assets/video/clips/${name}.mp4`;
   action.play().catch(() => {});
+  if (name !== 'push') disp.style.setProperty('--hue', '0deg');
   disp.classList.add('acting');
-  disp.classList.toggle('full', name !== 'push'); // encender y vaciar ocupan todo el display
+  disp.classList.toggle('full', name !== 'push'); // encender, vaciar y el video completo ocupan todo el display
   stage.classList.add('live');
   clearTimeout(flash.t);
-  lastCue = '';
-  setStatus(cueText(CLIPS[name][0][1]), true);
+  cueI = 0;
+  const t = cueText(CLIPS[name][0][1]);
+  setStatus(t);
+  cueSound(t);
   sync();
   dirty = true;
 }
+function stopClip() {
+  action.pause();
+  playing = null;
+  disp.classList.remove('acting', 'full');
+  setStatus(ready());
+  stage.classList.remove('live');
+  sync();
+}
+action.addEventListener('loadeddata', () => { fresh = false; });
 action.addEventListener('timeupdate', () => {
-  if (!playing) return;
-  const cue = CLIPS[playing].filter(([t]) => action.currentTime >= t).pop();
-  if (cue) setStatus(cueText(cue[1]), true);
+  if (!playing || fresh) return;
+  const cues = CLIPS[playing];
+  let i = -1;
+  cues.forEach(([t], k) => { if (action.currentTime >= t) i = k; });
+  if (i > cueI) {
+    cueI = i;
+    const t = cueText(cues[i][1]);
+    setStatus(t);
+    cueSound(t);
+  }
 });
 action.addEventListener('ended', () => {
   const was = playing;
@@ -309,7 +347,7 @@ action.addEventListener('ended', () => {
     ui.level[n - 1] = Math.max(0, ui.level[n - 1] - cost());
     if (!ui.level[n - 1]) { sounds.empty(); setStatus(`GEL ${n} · EMPTY`); }
   } else if (was === 'empty') ui.level[0] = 10;          // cápsula cambiada
-  else if (was === 'power') Object.assign(ui, { gel: 2, dose: 0.45, manual: false, level: [6, 9, 8] });
+  else if (was === 'power' || was === 'full') Object.assign(ui, { gel: 2, dose: 0.45, manual: false, level: [6, 9, 8] });
   sync();
   setTimeout(() => { if (!playing) { setStatus(ready()); stage.classList.remove('live'); dirty = true; } }, 1400);
 });
@@ -350,7 +388,8 @@ const hotspots = HOTSPOTS.map((h) => {
   return { ...h, b };
 });
 function placeHotspots(p, f) {
-  const o = Math.max(clamp(1 - Math.abs(p - pOf('panel')) * 5), clamp(1 - Math.abs(p - pOf('display')) * 5));
+  // Durante la demo completa no hay nada que tocar: las marcas se van y se lee todo el panel.
+  const o = playing === 'full' ? 0 : Math.max(clamp(1 - Math.abs(p - pOf('panel')) * 5), clamp(1 - Math.abs(p - pOf('display')) * 5));
   for (const h of hotspots) {
     const [x, y] = anchorAt(h.anchor, f);
     h.b.style.transform = `translate(${x}px, ${y}px)`;
@@ -358,10 +397,12 @@ function placeHotspots(p, f) {
     h.b.tabIndex = o > 0.5 ? 0 : -1;
     h.b.style.pointerEvents = o > 0.5 ? 'auto' : 'none';
   }
-  statusEl.style.opacity = Math.max(o, playing ? clamp(1 - Math.abs(p - pOf('display')) * 1.2) : 0);
+  ctrl = o;
+  statusEl.style.opacity = Math.max(o, playing ? clamp(1 - Math.abs(p - pOf('display')) * 1.2) : 0, ej ? clamp(1 - Math.abs(p - pOf('back')) * 5) : 0);
 }
-// Lucecitas sobre 1·2·3: la del gel elegido se prende en naranja tenue. Se ven cuando se ve el panel
-// (la misma visibilidad que el display) y su tamaño sigue la distancia entre teclas en el cuadro.
+let ctrl = 0; // qué tanto se ven los controles (panel y display)
+// Lucecitas sobre 1·2·3: la del gel elegido se prende en naranja tenue, solo en la parte de los controles
+// (panel y display). Su tamaño sigue la distancia entre teclas en el cuadro.
 const leds = [1, 2, 3].map(() => {
   const i = document.createElement('i');
   i.className = 'gled';
@@ -374,20 +415,73 @@ function placeLeds(f) {
   leds.forEach((el, i) => {
     const [x, y] = anchorAt('gled' + (i + 1), f);
     el.style.transform = `translate(${x}px, ${y}px) scale(${s.toFixed(3)})`;
-    el.style.opacity = ui.gel === i + 1 ? D.vis[f] : 0;
+    el.style.opacity = ui.gel === i + 1 && playing !== 'full' ? Math.min(ctrl, D.vis[f]) : 0;
   });
 }
+// ---------- Cápsulas: expulsar la del gel elegido (vista de atrás) ----------
+// Cuadros de KeyShot de cada cápsula subiendo (assets/frames/eject). Sale, se queda arriba, y vuelve a entrar
+// como una cápsula nueva, con clic. Se piden recién cerca de la vista de atrás.
+const EJ_N = 12, EJ_OUT = 520, EJ_HOLD = 1500, EJ_IN = 560;
+const GEL_NAMES = ['FRESH', 'CITRUS', 'ROSE'];
+const ejImgs = {};
+let ej = null, ejK = 0, ejN = 1;
+function loadEject() {
+  if (loadEject.done) return;
+  loadEject.done = true;
+  const w = width >= 1600 ? 1600 : 960;
+  for (let n = 1; n <= 3; n++) for (let i = 1; i < EJ_N; i++) {
+    const im = new Image();
+    im.decoding = 'async';
+    im.onload = () => { ejImgs[n + '-' + i] = im; };
+    im.src = `/assets/frames/eject/${w}/c${n}-e${String(i).padStart(2, '0')}.webp`;
+  }
+}
+function eject() {
+  if (ej) return;
+  loadEject();
+  const n = ui.gel;
+  ej = { n, t0: performance.now(), back: false };
+  sounds.eject();
+  setStatus(`GEL ${n} · ${GEL_NAMES[n - 1]} · CAPSULE OUT`);
+  stage.classList.add('live');
+  sync();
+}
+// Cuadro de la cápsula para este momento (0 = en su lugar).
+function ejectFrame(now) {
+  const t = now - ej.t0;
+  let k;
+  if (t < EJ_OUT) k = (t / EJ_OUT) * (EJ_N - 1);
+  else if (t < EJ_OUT + EJ_HOLD) k = EJ_N - 1;
+  else {
+    if (!ej.back) { ej.back = true; sounds.slide(); }
+    const u = clamp((t - EJ_OUT - EJ_HOLD) / EJ_IN);
+    k = (1 - u * u) * (EJ_N - 1); // entra acelerando y traba
+    if (u >= 1) {
+      const n = ej.n;
+      ej = null;
+      ui.level[n - 1] = 10;
+      sounds.seat();
+      flash(`NEW CAPSULE · GEL ${n} · ${GEL_NAMES[n - 1]} · FULL`);
+      sync();
+      return 0;
+    }
+  }
+  return Math.round(k);
+}
+$$('[data-eject]').forEach((b) => b.addEventListener('click', eject));
+
 sync();
 
 // ---------- Dibujo ----------
 function draw(f, p) {
-  const view = Math.round(p);
-  if (wantsStill() && Math.abs(p - view) < 0.6) loadStill(view);
-  const still = f === view * FPT ? stills[view] : null;
+  const sf = STILL_F.reduce((a, b) => (Math.abs(b - f) < Math.abs(a - f) ? b : a));
+  if (wantsStill() && Math.abs(sf - f) < FPT * 0.6) loadStill(STILL_AT[sf]);
+  const still = f === sf ? stills[STILL_AT[sf]] : null;
   const dpr = Math.min(devicePixelRatio, still ? 3 : 2, (still ? 2880 : 2600) / rect.w);
   const pw = Math.round(rect.w * dpr), ph = Math.round(rect.h * dpr);
   if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
-  const im = still || nearest(f);
+  let im = still || nearest(f);
+  if (ejK && f === pOf('back') * FPT && ejImgs[ejN + '-' + ejK]) im = ejImgs[ejN + '-' + ejK];
   if (!im) return;
   g.imageSmoothingQuality = 'high';
   g.clearRect(0, 0, pw, ph);
@@ -405,10 +499,13 @@ function update() {
   placeDisplay(f);
   placeHotspots(p, f);
   placeLeds(f);
+  if (Math.abs(p - pOf('back')) < 0.6) loadEject();
   stage.dataset.view = ORDER[Math.round(p)];
 }
 function frame() {
   requestAnimationFrame(frame);
+  if (ej) { ejN = ej.n; ejK = ejectFrame(performance.now()); dirty = true; } // la cápsula se mueve sola
+  else if (ejK) { ejK = 0; dirty = true; }
   if (!D || !dirty) return;
   dirty = false;
   update();
@@ -439,20 +536,6 @@ addEventListener('resize', () => (dirty = true));
 const reveal = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); reveal.unobserve(e.target); } }), { rootMargin: '0px 0px -12% 0px' });
 $$('.reveal').forEach((el) => reveal.observe(el));
 
-// Colores: tocar un producto lo pone adelante en la fila.
-function pickColor(slug) {
-  $$('button[data-color]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.color === slug));
-  const b = $(`.lineup button[data-color="${slug}"]`);
-  b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
-  sounds.tick();
-}
-$$('button[data-color]').forEach((b) => b.addEventListener('click', () => pickColor(b.dataset.color)));
-// El fondo de la sección toma un tinte suave del color elegido.
-const colorsEl = $('.colors');
-const tint = () => colorsEl.style.setProperty('--tint', $('.lineup [aria-pressed="true"]').style.getPropertyValue('--c'));
-$$('button[data-color]').forEach((b) => b.addEventListener('click', tint));
-tint();
-
 // Música de fondo: se genera en el navegador; el botón la prende y la apaga.
 const musicBtn = $('.music');
 musicBtn.addEventListener('click', () => {
@@ -460,18 +543,6 @@ musicBtn.addEventListener('click', () => {
   musicBtn.setAttribute('aria-pressed', musicOn());
   musicBtn.setAttribute('aria-label', musicOn() ? 'Stop background music' : 'Play background music');
 });
-// Las teclas de prueba y el play suenan como teclas.
-$$('.film .play').forEach((b) => b.addEventListener('click', () => sounds.key()));
-
-// Video completo: se baja recién al tocar play.
-const full = $('.film video');
-$('.film .play')?.addEventListener('click', (e) => {
-  if (!full.src) full.src = full.dataset.src;
-  e.currentTarget.hidden = true;
-  full.controls = true;
-  full.play();
-});
-
 // Encabezado: se aclara cuando pasa por encima de un bloque claro.
 const top = $('.top');
 const lights = $$('.behind, .colors');

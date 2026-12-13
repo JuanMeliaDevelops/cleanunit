@@ -2,7 +2,7 @@
 
 La web recorre **145 cuadros** con el scroll: 7 planos cerrados, con 24 cuadros de transición entre cada uno.
 Son 16:9, de 1920 × 1080, con fondo transparente. La web pone detrás el estudio oscuro y el charco de luz.
-Además hay **6 macros** para la sección de detalles. Las cámaras salen de `src/views.js`. Si cambiás algo ahí, corré `npm run keyshot` y se regenera `cleanunit_frames.py`.
+Además hay **7 macros** (la última, m-rear, es el panel trasero con el USB-C y la llave) para la sección de detalles. Las cámaras salen de `src/views.js`. Si cambiás algo ahí, corré `npm run keyshot` y se regenera `cleanunit_frames.py`.
 
 Cómo se eligieron la luz y los encuadres: `ESTILO-TE.md`.
 
@@ -81,7 +81,8 @@ node tools/frames.mjs --stills "C:/Users/<vos>/Desktop/cleanunit_frames/v2/macro
 - El primero los pasa a webp con transparencia (1600 px para compu, 960 px para celular), en `assets/frames`.
 - El segundo hace lo mismo con las fotos sueltas.
 - Planos 4K (`keys` con `CU_WIDTH=3840`): `node tools/frames.mjs --keys "<carpeta>/keys"` → `assets/frames/still`. La web los muestra cuando el scroll se frena en cada plano, así se leen las marcas chicas (1·2·3, MODE, PUSH).
-- Fotos de color: renderizalas con la luz clara y sin sombra en el piso (`CU_STUDIO=<ruta>/keyshot/cu-studio-light.hdr`, `CU_SHADOWS=False`, `CU_WIDTH=3840`), porque van sobre fondo claro y con el estudio oscuro el aluminio sale gris oscuro. Después `node tools/lineup.mjs "<carpeta>/colors"` las recorta con el mismo recuadro → `assets/img/lineup-<color>.webp`.
+- Fotos de color: renderizalas con la luz de estudio oscura (la de siempre) y sin sombra en el piso (`CU_SHADOWS=False`, `CU_WIDTH=3840`). Con la luz clara el metal de color refleja blanco y los colores salen lavados. Después `node tools/lineup.mjs "<carpeta>/colors"` las recorta con el mismo recuadro → `assets/img/lineup-<color>.webp`.
+- Paradas intermedias en 4K (`STOPS` en src/views.js, por ejemplo `touch` = el 01): `CU_MODE="keys"`, `CU_ONLY="touch"`, `CU_WIDTH=3840`, y `node tools/frames.mjs --keys`. La web la muestra al frenar ahí.
 - Los datos de cada cuadro (flechas, teclas, display) salen de `tools/dev/frames.html` → `renderAll({ images: false })`, que guarda `frames.json`.
 
 ## El film del producto (animación en KeyShot)
@@ -100,4 +101,5 @@ Guion sugerido: unos 30 s, 1920 × 1080, 24 fps, con la misma luz `cu-studio.hdr
 | 6 | PUSH y corte al pico desde abajo | Translation de PUSH | `push.mp4` (moo!) | 5 s |
 | 7 | Atrás: gira la rueda y sale una cápsula | Rotation + Translation | `empty.mp4` | 5 s |
 | 8 | Cierre: producto entero, chico, en el charco de luz | — | reposo | 3 s |
+- Cápsulas saliendo: `CU_MODE="eject"` (`CU_EJECT_N` cuadros, `CU_EJECT_MM` milímetros, `CU_EJECT_CAPS="1,2,3"`). Desde la vista de atrás, cada cápsula sube y el .bip no se guarda. Las piezas tienen los ejes del CAD: el script mide qué eje local las sube antes de moverlas. Más de ~20 mm y la cápsula se sale del cuadro por arriba.
 - Un solo plano en 4K: `CU_MODE="keys"` con `CU_ONLY="hero"` (lista separada por comas).

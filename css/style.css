@@ -92,7 +92,17 @@ p { margin: 0; }
 .disp .ui .seg, .disp .ui rect, .disp .ui path { transition: fill .25s, opacity .25s; }
 .ui-t { font: 500 13px/1 var(--mono); letter-spacing: .14em; }
 .ui-zero { font-size: 12px; transition: opacity .25s; }
-.disp::after { content: ''; position: absolute; inset: 0; background: linear-gradient(165deg, rgba(255,255,255,.10), rgba(255,255,255,0) 38%, rgba(255,255,255,0) 70%, rgba(255,255,255,.05)); }
+/* La pantalla queda debajo del vidrio: grilla de píxeles muy suave, bordes en sombra (profundidad) y el brillo del vidrio arriba. */
+.disp::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(165deg, rgba(255,255,255,.11), rgba(255,255,255,0) 38%, rgba(255,255,255,0) 70%, rgba(255,255,255,.05)),
+    repeating-linear-gradient(0deg, rgba(0,0,0,.24) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgba(0,0,0,.16) 0 1px, transparent 1px 4px);
+  box-shadow: inset 0 0 26px 8px rgba(0,0,0,.8), inset 0 0 2px 1px rgba(255,255,255,.06);
+}
+/* Un poco de brillo propio, como la luz de una pantalla: la UI y el video sangran apenas. */
+.disp .ui { filter: drop-shadow(0 0 3px rgba(255,255,255,.18)); }
 /* Dispensar: solo la parte del medio del video (la vaca y las gotas, del color del gel); los costados siguen en vivo. */
 .disp .action { opacity: 0; transition: opacity .25s; clip-path: inset(0 25% 0 25%); filter: hue-rotate(var(--hue, 0deg)); }
 .disp.acting .action { opacity: 1; }
@@ -105,11 +115,16 @@ p { margin: 0; }
   position: absolute; left: -16px; top: -16px; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;
   background: none; cursor: pointer; opacity: 0;
 }
-/* Anillo hueco: marca la tecla sin tapar lo que tiene impreso (1·2·3, PUSH, DOSE). */
-.hot::before { content: ''; position: absolute; inset: 2px; border-radius: 50%; border: 1.5px solid var(--orange); box-shadow: 0 0 0 0 rgba(236, 91, 37, .5); animation: ping 2.2s ease-out infinite; transition: inset .2s, border-width .2s; }
-.hot:hover::before, .hot:focus-visible::before { inset: 0; border-width: 2px; }
+/* Marca chica en la esquina de la tecla: avisa que se toca sin tapar lo impreso (1·2·3, MODE, PUSH).
+   Al pasar el mouse aparece un anillo fino alrededor de la tecla entera. */
+.hot::before { content: ''; position: absolute; right: -3px; top: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--orange); box-shadow: 0 0 0 0 rgba(236, 91, 37, .5); animation: ping 2.4s ease-out infinite; }
+.hot::after { content: ''; position: absolute; inset: -2px; border-radius: 6px; border: 1.5px solid var(--orange); opacity: 0; transition: opacity .18s; }
+.hot:hover::after, .hot:focus-visible::after { opacity: 1; }
+.hot:hover::before, .hot:focus-visible::before { animation: none; }
 /* Perilla de dosis: un anillo más grande con una marca que gira con la dosis; se arrastra para los costados. */
 .hot.knob { left: -24px; top: -24px; width: 48px; height: 48px; touch-action: none; cursor: ew-resize; }
+.hot.knob::before { right: auto; top: auto; inset: 2px; width: auto; height: auto; background: none; border: 1.5px solid rgba(236, 91, 37, .7); animation: none; }
+.hot.knob::after { border-radius: 50%; }
 .hot.knob i { position: absolute; inset: 0; transform: rotate(var(--a, 0deg)); transition: transform .18s cubic-bezier(.3, 1.4, .6, 1); pointer-events: none; }
 .hot.knob i::before { content: ''; position: absolute; left: 50%; top: 3px; width: 3px; height: 9px; margin-left: -1.5px; border-radius: 2px; background: var(--orange); }
 /* Lucecita del gel elegido: un punto naranja tenue con un halo suave, sobre la tecla. */
@@ -118,7 +133,7 @@ p { margin: 0; }
   background: radial-gradient(circle, #ffb27a 0 9%, rgba(244, 104, 40, .9) 17%, rgba(236, 91, 37, .32) 32%, rgba(236, 91, 37, .08) 52%, transparent 70%);
   transition: opacity .35s;
 }
-@keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(236, 91, 37, .6); } 70%, 100% { box-shadow: 0 0 0 14px rgba(236, 91, 37, 0); } }
+@keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(236, 91, 37, .55); } 70%, 100% { box-shadow: 0 0 0 7px rgba(236, 91, 37, 0); } }
 
 /* Línea de estado: qué está pasando en el producto. */
 .status {
@@ -154,6 +169,8 @@ p { margin: 0; }
   min-height: 150vh; display: flex; flex-direction: column; justify-content: center; gap: 20px;
   padding: 0 var(--edge);
 }
+/* En compu el texto entra más (TE deja aire a los costados); el celular tiene su propio armado abajo. */
+@media (min-width: 760px) and (min-aspect-ratio: 9/10) { :root { --edge: max(clamp(40px, 7vw, 150px), calc((100vw - 1480px) / 2)); } }
 .step > * { pointer-events: auto; max-width: 380px; }
 .step[data-side='right'] { align-items: flex-end; }
 .step[data-side='right'] > * { width: 380px; max-width: 100%; }
@@ -161,8 +178,27 @@ p { margin: 0; }
 .step p:not(.label) { font-size: 16px; line-height: 1.55; color: #b9b9b6; max-width: 34ch; }
 .step--top { justify-content: flex-start; padding-top: 36vh; }
 .step--bottom { justify-content: flex-end; padding-bottom: 34vh; }
-/* Display: texto y controles un poco más juntos (las etiquetas de la izquierda van arriba, en src/views.js). */
-.step[data-p='5'] { padding-bottom: 30vh; gap: 16px; }
+/* 05 controles y display: un solo bloque que queda fijo abajo a la izquierda mientras la cámara pasa
+   del panel al display (las dos marcas invisibles le dan el recorrido al scroll). */
+.duo { position: relative; }
+.duo-body {
+  position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; flex-direction: column; justify-content: flex-end; gap: 16px;
+  padding: 0 var(--edge) 9vh; pointer-events: none;
+}
+.duo-body > * { pointer-events: auto; max-width: 400px; }
+.duo-body h2 { font-size: clamp(36px, 4vw, 62px); line-height: 1; letter-spacing: -.02em; }
+.duo-body p:not(.label) { font-size: 16px; line-height: 1.55; color: #b9b9b6; max-width: 36ch; }
+.duo-body .try { font: 400 11px/1.3 var(--font) !important; letter-spacing: .14em; text-transform: uppercase; color: var(--soft) !important; }
+.step--mark { display: block; min-height: 110vh; padding: 0; }
+.duo .step--mark:first-of-type { margin-top: -100vh; margin-top: -100svh; }
+/* 03: los tres geles, cada uno con su color. */
+.gels { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.gels li { display: grid; grid-template-columns: 26px 64px 1fr; align-items: baseline; gap: 10px; font-size: 14px; color: #b9b9b6; }
+.gels b { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--g); color: #0b0b0c; font: 600 11px/1 var(--font); align-self: center; }
+.gels span { color: var(--ink); text-transform: lowercase; }
+.gels em { font-style: normal; }
+/* 06: el demo completo se ve sobre el display del producto. */
+.step .play { position: static; }
 
 .step--hero { min-height: 100vh; min-height: 100svh; justify-content: center; }
 .step--hero > * { width: auto !important; max-width: none; text-align: right; }
@@ -194,40 +230,26 @@ p { margin: 0; }
 .deck button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #111; }
 .deck button[data-gel][aria-pressed='true'] { background: var(--orange); border-color: var(--orange); color: #fff; }
 
-/* ---------- Colores: bloque claro y mínimo; tres colores en fila, el elegido sale adelante y tiñe el fondo ---------- */
-.colors {
-  --tint: #1f3b5c;
-  background: radial-gradient(70% 55% at 50% 62%, color-mix(in srgb, var(--tint) 14%, var(--card)), var(--card) 75%);
-  color: var(--paper-ink); padding: 18vh var(--pad) 16vh;
-}
+/* ---------- Colores: bloque claro y mínimo; los tres colores con la misma jerarquía, apenas se levantan al pasar ---------- */
+.colors { background: var(--card); color: var(--paper-ink); padding: 18vh var(--pad) 16vh; }
 .colors .sec-head { max-width: 1500px; margin-left: auto; margin-right: auto; }
 .colors .sec-head p { color: var(--paper-soft); }
 .colors .label { color: var(--paper-soft); }
 .lineup { --W: min(17vw, 250px, 30vh); max-width: 1500px; margin: 0 auto; }
 .lineup ul { list-style: none; margin: 0; padding: 0; display: flex; justify-content: center; align-items: flex-end; gap: 4vw; }
-.lineup li { width: var(--W); position: relative; }
-.lineup button {
-  display: flex; flex-direction: column; align-items: center; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; color: var(--c);
-  transform-origin: 50% 88%; transition: transform .7s cubic-bezier(.34, 1.5, .64, 1);
-  -webkit-tap-highlight-color: transparent;
+.lineup li {
+  width: var(--W); display: flex; flex-direction: column; align-items: center; color: var(--c);
+  transition: transform .5s cubic-bezier(.2, .7, .2, 1);
 }
-.lineup img { width: 100%; height: auto; pointer-events: none; }
+.lineup li:hover { transform: translateY(-1.5%); }
+.lineup img { width: 100%; height: auto; transition: filter .5s; }
+.lineup li:hover img { filter: brightness(1.04) contrast(1.03); }
 /* El nombre, escrito en su propio color, con un punto del mismo color. */
 .lineup .name {
   display: flex; align-items: center; gap: 8px; margin-top: 22px;
-  font: 400 11px/1 var(--font); letter-spacing: .16em; text-transform: uppercase; white-space: nowrap; transition: opacity .4s;
+  font: 500 11px/1 var(--font); letter-spacing: .16em; text-transform: uppercase; white-space: nowrap;
 }
-.lineup .name::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; transition: box-shadow .3s; }
-.lineup ul:has([aria-pressed='true']) button { transform: scale(.88); }
-.lineup ul:has([aria-pressed='true']) .name { opacity: .45; }
-.lineup li:has([aria-pressed='true']) { z-index: 2; }
-.lineup ul button[aria-pressed='true'] { transform: translateY(-3%) scale(1.08); }
-.lineup ul button[aria-pressed='true'] .name { opacity: 1; }
-.lineup ul button[aria-pressed='true'] .name::before { box-shadow: 0 0 0 3px var(--card), 0 0 0 4px currentColor; }
-.lineup ul button:not([aria-pressed='true']):hover { transform: scale(.91); }
-.lineup button:focus-visible { outline: 1.5px solid var(--paper-ink); outline-offset: 4px; border-radius: 8px; }
-.lineup button.pop { animation: pop .5s cubic-bezier(.34, 1.5, .64, 1); }
-@keyframes pop { 0% { translate: 0 0; } 35% { translate: 0 -4%; } 100% { translate: 0 0; } }
+.lineup .name::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 
 /* ---------- Música: botón flotante. Apagado: nota tachada en naranja tenue; prendido: naranja con barras que bailan ---------- */
 .music {
@@ -277,10 +299,26 @@ p { margin: 0; }
 .play:hover { filter: brightness(1.06); }
 
 /* ---------- Detalles: planos macro a sangre, sobre el mismo estudio ---------- */
+/* Panel trasero: foto ancha con dos marcas (USB-C y llave de encendido), como las flechas del recorrido. */
+.rear { padding: 18vh 0 16vh; }
+.rear .sec-head { padding: 0 var(--pad); max-width: 1500px; margin-left: auto; margin-right: auto; }
+.rear-shot { position: relative; margin: 6vh auto 0; max-width: 1800px; }
+.rear-shot img { display: block; width: 100%; height: auto; }
+.rear-in { position: relative; }
+/* En el celular, más cerca: la foto se agranda y queda centrada en los dos puertos. */
+@media (max-width: 759px) { .rear-shot { overflow: hidden; } .rear-in { width: 190%; margin-left: -28%; } .rear .pin i { height: 26vw; } .rear .pin b { bottom: 26vw; font-size: 10px; } .rear .pin--o i { height: 15vw; } .rear .pin--o b { bottom: 15vw; } }
+.rear .pin { position: absolute; left: var(--x); top: var(--y); width: 0; height: 0; }
+.rear .pin i { position: absolute; left: 0; bottom: 0; width: 1px; height: 13vw; max-height: 230px; background: var(--line); transform-origin: bottom; }
+.rear .pin i::after { content: ''; position: absolute; left: -3px; bottom: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--ink); }
+.rear .pin b { position: absolute; left: -1px; bottom: min(13vw, 230px); white-space: nowrap; font: 500 11px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; background: rgba(11, 11, 12, .72); padding: 6px 9px; border-radius: 3px; }
+.rear .pin--o i { height: 8vw; max-height: 140px; background: var(--orange); }
+.rear .pin--o i::after { background: var(--orange); }
+.rear .pin--o b { bottom: min(8vw, 140px); background: var(--orange); color: #fff; }
+
 .details { padding: 0 0 20vh; }
 .details .sec-head { padding: 0 var(--pad); max-width: 1500px; margin-left: auto; margin-right: auto; }
 .macros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
-.macros figure { cursor: zoom-in; position: relative; margin: 0; overflow: hidden; aspect-ratio: 16 / 9; background: radial-gradient(80% 90% at 50% 60%, #1a1a1d, var(--bg) 75%); }
+.macros figure { cursor: pointer; position: relative; margin: 0; overflow: hidden; aspect-ratio: 16 / 9; background: radial-gradient(80% 90% at 50% 60%, #1a1a1d, var(--bg) 75%); }
 .macros figure.wide { grid-column: 1 / -1; aspect-ratio: 21 / 9; }
 .macros img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 1.6s cubic-bezier(.2,.7,.2,1); }
 .macros figure:hover img { transform: scale(1.025); }
@@ -348,6 +386,9 @@ p { margin: 0; }
 .foot { padding: 16vh var(--pad) 96px; border-top: 1px solid #1e1e20; color: var(--soft); }
 .foot .big { font-size: clamp(96px, 22vw, 380px); line-height: .8; letter-spacing: -.06em; color: var(--ink); margin: 18px 0 8vh -0.04em; }
 .foot .big span { color: var(--orange); }
+/* Crédito chico: el logo de TE como "inspired by", con el aviso de que no es oficial justo abajo. */
+.foot .inspired { display: flex; align-items: center; gap: 14px; margin: 0 0 22px; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--soft); }
+.foot .inspired img { height: 24px; width: auto; opacity: .85; }
 .foot .row { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; font-size: 13px; padding-top: 22px; border-top: 1px solid #1e1e20; }
 .foot .row p:first-child { max-width: 62ch; color: #b9b9b6; font-size: 15px; }
 .foot a { text-decoration: none; border-bottom: 1px solid #3a3a3c; }
@@ -387,6 +428,12 @@ p { margin: 0; }
   .process li { grid-template-columns: 1fr; gap: 14px; }
   .specs, .specs .cols { grid-template-columns: 1fr; }
   .play { inset: auto 10px 10px auto; padding: 8px 12px; font-size: 12px; }
+  .step.step--mark { min-height: 110vh; padding: 0 !important; background: none; }
+  .duo-body { padding: 0 20px 5vh; gap: 12px; background: linear-gradient(to top, var(--bg) 0, rgba(11,11,12,.94) 46%, transparent 60%); }
+  .duo-body .try { display: none; }
+  .duo-body > * { max-width: none; }
+  .duo-body h2 { font-size: 34px; }
+  .gels li { font-size: 13px; }
   .foot .row { flex-direction: column; align-items: flex-start; }
   .colors { padding: 12vh 16px 12vh; }
   .lineup { --W: 27vw; }

@@ -113,6 +113,17 @@ export const sounds = {
   hello() { blip(N.e6, 0, 0.06, 0.07); blip(N.g6, 0.08, 0.06, 0.07); blip(N.c7, 0.16, 0.16, 0.06, 'triangle', 0.25); },
   // Sensor de mano: dos bips suaves (detectó la mano).
   sensor() { blip(N.g6, 0, 0.04, 0.06, 'sine', 0.15); blip(N.c7, 0.06, 0.07, 0.05, 'sine', 0.15); },
+  // Cápsula: el botón de expulsión (traba que suelta), un resorte que la empuja y el plástico que roza al subir.
+  eject() {
+    this.key();
+    noise({ t: 0.03, f: 1800, q: 4, d: 0.02, v: 0.45 });
+    tone({ t: 0.05, f: 180, f2: 420, type: 'triangle', a: 0.005, d: 0.16, v: 0.12 });
+    noise({ t: 0.06, type: 'bandpass', f: 900, f2: 2600, q: 2, a: 0.03, d: 0.4, v: 0.16 });
+  },
+  // La cápsula nueva bajando: roce que baja de tono.
+  slide() { noise({ type: 'bandpass', f: 2400, f2: 800, q: 2, a: 0.04, d: 0.42, v: 0.16 }); },
+  // Y traba en su lugar: clic doble y un bip de listo.
+  seat() { noise({ f: 2600, q: 5, d: 0.014, v: 0.5 }); noise({ t: 0.05, f: 3600, q: 6, d: 0.01, v: 0.4 }); blip(N.g6, 0.14, 0.05, 0.06, 'triangle'); },
   // Perilla: una traba digital.
   detent() { noise({ f: 3400, q: 6, d: 0.01, v: 0.4 }); blip(N.c7, 0, 0.012, 0.025, 'square', 0); },
 };
@@ -122,6 +133,7 @@ export function cueSound(text) {
   if (text === 'POWER ON') sounds.power();
   else if (text === 'HELLO.') sounds.hello();
   else if (text.startsWith('DOSE')) sounds.dose();
+  else if (text.startsWith('MODE')) sounds.key();
   else if (/^GEL \d · (ORANGE|BLUE|PINK)/.test(text)) sounds.gel(+text[4]);
   else if (text === 'PUSH') sounds.push();
   else if (text === 'HAND DETECTED') sounds.sensor();
