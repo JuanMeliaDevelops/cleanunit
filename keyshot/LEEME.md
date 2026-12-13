@@ -43,7 +43,7 @@ Con 32 muestras y denoise sale limpio y tarda unos 27 s por cuadro: cerca de 75 
 
 ## 4. Una foto por color
 
-1. Poné el material del cuerpo en cada color.
+1. Poné el material del cuerpo en cada color. El cuerpo es "Aluminum Rough #3" (metal *Medido · Aluminio*). En *Material*, pasá *Tipo de Metal* a **Color** y cargá el Hex: carbon black `#3b3b3c`, midnight blue `#1f3b5c`, silver purple `#3a2541`. Para white volvé a *Medido*. Cambiarlo por script no sirve: KeyShot no toma el valor.
 2. Cambiá `MODE = "color"` y `COLOR = "carbon-black"` (después `midnight-blue`, `silver-purple` y `white`) y corré.
 3. Salen `c-<color>.png` en la misma carpeta.
 
