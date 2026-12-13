@@ -28,7 +28,12 @@ const pOf = (view) => ORDER.indexOf(view);
 
 let D = null; // assets/frames/frames.json
 let width = 960;
-const imgs = [];
+// Cada cuadro se baja una vez comprimido (Blob, liviano) y se descomprime (ImageBitmap) solo cerca del punto actual:
+// así el celular no descomprime en el medio del scroll, que es lo que lo trababa, y no se queda sin memoria.
+const blobs = [];
+const bmps = new Map();
+const decoding = new Set();
+const decodeWin = () => (isMobile() ? 36 : 72);
 let dirty = true;
 let stageVisible = true;
 let lastP = 0;
@@ -36,22 +41,43 @@ let rect = { x: 0, y: 0, w: 1, h: 1 };
 
 // ---------- Cuadros ----------
 function loadFrames() {
-  width = rect.w * Math.min(devicePixelRatio, 2) > 1100 ? 1600 : 960;
+  // En el celular, cuadros de 960 en movimiento (se descomprimen rápido); al frenar en un plano igual se ve la foto 4K.
+  width = !isMobile() && rect.w * Math.min(devicePixelRatio, 2) > 1100 ? 1600 : 960;
   const n = D.frames;
   // Primero los planos, después el resto, de cerca a lejos del punto actual.
   const cur = Math.round(lastP * FPT);
   const order = [...Array(n).keys()].sort((a, b) => (b % FPT === 0) - (a % FPT === 0) || Math.abs(a - cur) - Math.abs(b - cur));
   let i = 0;
-  const next = () => {
-    if (i >= order.length) return;
-    const f = order[i++];
-    const im = new Image();
-    im.decoding = 'async';
-    im.onload = () => { imgs[f] = im; if (Math.abs(f - lastP * FPT) < FPT) dirty = true; next(); };
-    im.onerror = next;
-    im.src = `/assets/frames/${width}/f${String(f).padStart(3, '0')}.webp`;
+  const next = async () => {
+    while (i < order.length) {
+      const f = order[i++];
+      try {
+        const r = await fetch(`/assets/frames/${width}/f${String(f).padStart(3, '0')}.webp`);
+        if (r.ok) { blobs[f] = await r.blob(); if (Math.abs(f - lastP * FPT) < decodeWin()) dirty = true; }
+      } catch (e) { /* sin red: queda el cuadro más cercano */ }
+    }
   };
   for (let k = 0; k < 6; k++) next();
+}
+const decodeFrame = (blob) => window.createImageBitmap
+  ? createImageBitmap(blob)
+  : new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = URL.createObjectURL(blob); });
+// Mantiene descomprimidos los cuadros alrededor de c (de cerca a lejos, de a 4) y suelta los que quedaron lejos.
+function keepDecoded(c) {
+  const win = decodeWin();
+  for (const [f, b] of bmps) if (Math.abs(f - c) > win + 12) { b.close?.(); bmps.delete(f); }
+  for (let d = 0; d <= win && decoding.size < 4; d++) {
+    for (const f of d ? [c + d, c - d] : [c]) {
+      if (f < 0 || f >= D.frames || bmps.has(f) || decoding.has(f) || !blobs[f] || decoding.size >= 4) continue;
+      decoding.add(f);
+      decodeFrame(blobs[f]).then((b) => {
+        decoding.delete(f);
+        if (Math.abs(f - lastP * FPT) > win + 12) { b.close?.(); return; }
+        bmps.set(f, b);
+        dirty = true;
+      }, () => decoding.delete(f));
+    }
+  }
 }
 // Cuando el scroll se frena en un plano, ese plano se cambia por una foto 4K (2880 px): así se leen
 // las marcas chicas del producto (1·2·3, MODE, PUSH). Se pide solo al acercarse y solo en pantallas grandes o densas.
@@ -70,8 +96,8 @@ function loadStill(name) {
 }
 function nearest(f) {
   for (let d = 0; d < D.frames; d++) {
-    if (imgs[f - d]) return imgs[f - d];
-    if (imgs[f + d]) return imgs[f + d];
+    if (bmps.has(f - d)) return bmps.get(f - d);
+    if (bmps.has(f + d)) return bmps.get(f + d);
   }
   return null;
 }
@@ -108,14 +134,24 @@ function shiftAt(p) {
 }
 
 // ---------- Dónde va el cuadro: cubre la pantalla; en el celular, franja de arriba centrada en el producto ----------
+const duoEls = $$('.duo-body > *');
+function duoTop() {
+  let t = Infinity;
+  for (const e of duoEls) { const r = e.getBoundingClientRect(); if (r.height && r.bottom > 0) t = Math.min(t, r.top); }
+  return t;
+}
 function placeBox(p) {
   const W = innerWidth, H = innerHeight;
   let w, h, x, y;
   if (isMobile()) {
-    h = Math.max(H * 0.62, W / ASPECT);
-    w = h * ASPECT;
-    x = clamp(W / 2 - viewLerp(p, 'fx') * w, W - w, 0);
     y = Math.max(44, H * 0.04);
+    h = Math.max(H * 0.62, W / ASPECT);
+    // En controles y display el texto queda fijo abajo: el producto se achica hasta donde empieza el texto,
+    // así las teclas y la rueda no quedan debajo del texto y se pueden tocar.
+    const top = duoTop();
+    if (top < H) h = Math.max(W / ASPECT, Math.min(h, top - 10 - y));
+    w = h * ASPECT;
+    x = clamp(W / 2 - viewLerp(p, 'mfx') * w, W - w, 0);
   } else {
     w = Math.max(W, H * ASPECT);
     h = w / ASPECT;
@@ -153,8 +189,26 @@ for (const [view, list] of Object.entries(CALLOUTS)) {
 }
 const anchorAt = (name, f) => [D.anchors[name][f * 2] * rect.w, D.anchors[name][f * 2 + 1] * rect.h];
 
+// Textos del recorrido: las etiquetas nunca se apoyan encima (se corren al costado o se esconden).
+const textEls = $$('.steps .step > *, .duo-body > *');
+function textBoxes() {
+  const out = [];
+  for (const el of textEls) {
+    const r = el.getBoundingClientRect();
+    if (r.width && r.bottom > 0 && r.top < innerHeight && getComputedStyle(el).visibility !== 'hidden') out.push(r);
+  }
+  return out;
+}
 function drawCallouts(p, f) {
   const { w, h } = rect;
+  const boxes = textBoxes();
+  // La línea de estado también es un texto: las etiquetas no se le apoyan encima.
+  if (+statusEl.style.opacity > 0.05) boxes.push(statusEl.getBoundingClientRect());
+  // En el celular no hay lugar al costado del producto: las etiquetas tampoco tapan la pantalla del display.
+  if (isMobile() && D.vis[f] > 0.3) {
+    const q = D.quad.slice(f * 8, f * 8 + 8), xs = q.filter((_, i) => i % 2 === 0), ys = q.filter((_, i) => i % 2);
+    boxes.push({ left: rect.x + Math.min(...xs) * w, right: rect.x + Math.max(...xs) * w, top: rect.y + Math.min(...ys) * h, bottom: rect.y + Math.max(...ys) * h });
+  }
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
   // Lo que se ve del cuadro (en el celular el cuadro es más ancho que la pantalla).
   const pad = 14;
@@ -166,13 +220,39 @@ function drawCallouts(p, f) {
     c.path.style.opacity = o;
     c.dots.forEach((d) => (d.style.opacity = o));
     if (o <= 0) continue;
+    // En el celular las etiquetas chicas (detalles del display) no entran: quedan las principales.
+    if (c.small && isMobile()) { c.label.style.opacity = 0; c.path.style.opacity = 0; c.dots.forEach((d) => (d.style.opacity = 0)); continue; }
     const pts = c.from.map((n) => anchorAt(n, f));
     const lw = c.label.offsetWidth, lh = c.label.offsetHeight;
-    const lx = clamp(c.to[0] * w, vx0 + lw / 2, vx1 - lw / 2), ly = clamp(c.to[1] * h, vy0 + lh / 2, vy1 - lh / 2);
+    let lx = clamp(c.to[0] * w, vx0 + lw / 2, vx1 - lw / 2);
+    let ly = clamp(c.to[1] * h, vy0 + lh / 2, vy1 - lh / 2);
+    // Si cae sobre un texto, se corre a la derecha del texto o, si ahí no entra, abajo; si tampoco, no se muestra.
+    const m = 12;
+    const hitAt = (x, y) => {
+      const L = rect.x + x - lw / 2, T = rect.y + y - lh / 2;
+      return boxes.find((r) => L < r.right + m && L + lw > r.left - m && T < r.bottom + m && T + lh > r.top - m);
+    };
+    let hidden = false;
+    for (let pass = 0; pass < 4; pass++) {
+      const hit = hitAt(lx, ly);
+      if (!hit) break;
+      const rx = hit.right + m - rect.x + lw / 2;
+      const dy = hit.bottom + m - rect.y + lh / 2;
+      if (rx + lw / 2 <= vx1 && !hitAt(rx, ly)) lx = rx;
+      else if (dy + lh / 2 <= vy1 && !hitAt(lx, dy)) ly = dy;
+      else { hidden = true; break; }
+    }
+    if (hidden) {
+      c.label.style.opacity = 0; c.path.style.opacity = 0; c.dots.forEach((d) => (d.style.opacity = 0));
+      continue;
+    }
     const leftOfAnchor = lx < pts[0][0];
     const gap = 10;
     const ex = leftOfAnchor ? lx + lw / 2 + gap : lx - lw / 2 - gap;
     c.label.style.transform = `translate(${lx - lw / 2}px, ${ly - lh / 2}px)`;
+    // Las que siguen tampoco se apoyan sobre esta.
+    const L = rect.x + lx - lw / 2, T = rect.y + ly - lh / 2;
+    boxes.push({ left: L, right: L + lw, top: T, bottom: T + lh });
     let d = '';
     if (pts.length > 1) {
       const xs = pts.map((q) => q[0]);
@@ -390,6 +470,9 @@ const hotspots = HOTSPOTS.map((h) => {
 function placeHotspots(p, f) {
   // Durante la demo completa no hay nada que tocar: las marcas se van y se lee todo el panel.
   const o = playing === 'full' ? 0 : Math.max(clamp(1 - Math.abs(p - pOf('panel')) * 5), clamp(1 - Math.abs(p - pOf('display')) * 5));
+  // El aro de la perilla sigue el tamaño de la perilla en el cuadro (se mide con la distancia entre teclas).
+  const k1 = anchorAt('key1', f), k2 = anchorAt('key2', f);
+  knob.style.setProperty('--r', clamp(Math.hypot(k1[0] - k2[0], k1[1] - k2[1]) * 1.12, 22, 70).toFixed(1) + 'px');
   for (const h of hotspots) {
     const [x, y] = anchorAt(h.anchor, f);
     h.b.style.transform = `translate(${x}px, ${y}px)`;
@@ -398,7 +481,7 @@ function placeHotspots(p, f) {
     h.b.style.pointerEvents = o > 0.5 ? 'auto' : 'none';
   }
   ctrl = o;
-  statusEl.style.opacity = Math.max(o, playing ? clamp(1 - Math.abs(p - pOf('display')) * 1.2) : 0, ej ? clamp(1 - Math.abs(p - pOf('back')) * 5) : 0);
+  statusEl.style.opacity = Math.max(o, playing ? clamp(1 - Math.abs(p - pOf('display')) * 1.2) : 0, ej ? clamp(1 - Math.abs(p - pOf(ej.view)) * 5) : 0);
 }
 let ctrl = 0; // qué tanto se ven los controles (panel y display)
 // Lucecitas sobre 1·2·3: la del gel elegido se prende en naranja tenue, solo en la parte de los controles
@@ -418,55 +501,82 @@ function placeLeds(f) {
     el.style.opacity = ui.gel === i + 1 && playing !== 'full' ? Math.min(ctrl, D.vis[f]) : 0;
   });
 }
-// ---------- Cápsulas: expulsar la del gel elegido (vista de atrás) ----------
-// Cuadros de KeyShot de cada cápsula subiendo (assets/frames/eject). Sale, se queda arriba, y vuelve a entrar
-// como una cápsula nueva, con clic. Se piden recién cerca de la vista de atrás.
-const EJ_N = 12, EJ_OUT = 520, EJ_HOLD = 1500, EJ_IN = 560;
+// ---------- Cápsulas: la rueda del costado y la cápsula que sale ----------
+// La rueda tiene I, II y III, cada uno con una D; la paleta tiene otra D. Se gira hasta que la D de la paleta
+// quede en el número del gel elegido y se aprieta: sale esa cápsula. Cuadros de KeyShot (assets/frames/eject):
+// <vista>-c<n>-NN.webp. En "side" (primer plano de la rueda, 02) solo giro y apretado; en "back" (03) además sube la cápsula.
+// En reposo la paleta está en I: gel 1 = solo apretar, gel 2 = un cuarto de vuelta, gel 3 = media vuelta.
+const ROMAN = ['I', 'II', 'III'];
+const KNOB_STEP = 3, KNOB_PUSH = 2, CAP_N = 11; // cuadros por cuarto de vuelta, del apretado y de la cápsula subiendo
+const knobN = (n) => KNOB_STEP * (n - 1) + KNOB_PUSH;
+const EJ_VIEWS = ['side', 'back'];
+const seqN = (view, n) => knobN(n) + (view === 'back' ? CAP_N : 0);
+const T_TURN = 110, T_PUSH = 90, T_OUT = 520, T_HOLD = 1500, T_IN = 560, T_BACK = 420;
 const GEL_NAMES = ['FRESH', 'CITRUS', 'ROSE'];
 const ejImgs = {};
-let ej = null, ejK = 0, ejN = 1;
-function loadEject() {
-  if (loadEject.done) return;
-  loadEject.done = true;
+let ej = null, ejK = 0;
+function loadEject(view) {
+  loadEject.done = loadEject.done || {};
+  if (loadEject.done[view]) return;
+  loadEject.done[view] = true;
   const w = width >= 1600 ? 1600 : 960;
-  for (let n = 1; n <= 3; n++) for (let i = 1; i < EJ_N; i++) {
+  for (let n = 1; n <= 3; n++) for (let i = 1; i <= seqN(view, n); i++) {
     const im = new Image();
     im.decoding = 'async';
-    im.onload = () => { ejImgs[n + '-' + i] = im; };
-    im.src = `/assets/frames/eject/${w}/c${n}-e${String(i).padStart(2, '0')}.webp`;
+    im.onload = () => { ejImgs[`${view}-${n}-${i}`] = im; };
+    im.src = `/assets/frames/eject/${w}/${view}-c${n}-${String(i).padStart(2, '0')}.webp`;
   }
 }
 function eject() {
   if (ej) return;
-  loadEject();
+  const p = lastP;
+  const view = EJ_VIEWS.reduce((a, b) => (Math.abs(p - pOf(b)) < Math.abs(p - pOf(a)) ? b : a));
+  loadEject(view);
   const n = ui.gel;
-  ej = { n, t0: performance.now(), back: false };
-  sounds.eject();
-  setStatus(`GEL ${n} · ${GEL_NAMES[n - 1]} · CAPSULE OUT`);
+  ej = { n, view, t0: performance.now(), stage: '' };
   stage.classList.add('live');
   sync();
 }
-// Cuadro de la cápsula para este momento (0 = en su lugar).
+// Cuadro de la secuencia para este momento (0 = todo en su lugar). Arma también el estado y los sonidos.
 function ejectFrame(now) {
+  const { n, view } = ej;
   const t = now - ej.t0;
+  const kn = knobN(n), turnN = kn - KNOB_PUSH;
+  const tTurn = turnN * T_TURN, tPush = KNOB_PUSH * T_PUSH;
+  const cap = view === 'back';
+  const tOut = cap ? T_OUT : 0, tHold = cap ? T_HOLD : 900, tIn = cap ? T_IN : 0;
+  const once = (name, fn) => { if (ej.stage !== name) { ej.stage = name; fn(); } };
   let k;
-  if (t < EJ_OUT) k = (t / EJ_OUT) * (EJ_N - 1);
-  else if (t < EJ_OUT + EJ_HOLD) k = EJ_N - 1;
-  else {
-    if (!ej.back) { ej.back = true; sounds.slide(); }
-    const u = clamp((t - EJ_OUT - EJ_HOLD) / EJ_IN);
-    k = (1 - u * u) * (EJ_N - 1); // entra acelerando y traba
-    if (u >= 1) {
-      const n = ej.n;
-      ej = null;
-      ui.level[n - 1] = 10;
-      sounds.seat();
-      flash(`NEW CAPSULE · GEL ${n} · ${GEL_NAMES[n - 1]} · FULL`);
-      sync();
-      return 0;
-    }
+  if (t < tTurn) {
+    once('turn', () => setStatus(`TURN THE WHEEL · D ON ${ROMAN[n - 1]}`));
+    const i = Math.floor(t / T_TURN) + 1;
+    if (i !== ej.tick) { ej.tick = i; sounds.detent(); }
+    k = i;
+  } else if (t < tTurn + tPush) {
+    once('push', () => { setStatus(`PRESS · GEL ${n} · ${GEL_NAMES[n - 1]}`); sounds.key(); });
+    k = turnN + Math.floor((t - tTurn) / T_PUSH) + 1;
+  } else if (t < tTurn + tPush + tOut) {
+    once('out', () => { setStatus(`GEL ${n} · ${GEL_NAMES[n - 1]} · CAPSULE OUT`); sounds.eject(); });
+    k = kn + Math.round(((t - tTurn - tPush) / tOut) * CAP_N);
+  } else if (t < tTurn + tPush + tOut + tHold) {
+    once('hold', () => { if (!cap) setStatus(`CAPSULE ${ROMAN[n - 1]} OUT · GEL ${n} · ${GEL_NAMES[n - 1]}`); });
+    k = kn + (cap ? CAP_N : 0);
+  } else if (t < tTurn + tPush + tOut + tHold + tIn) {
+    once('in', () => sounds.slide());
+    const u = (t - tTurn - tPush - tOut - tHold) / tIn;
+    k = kn + Math.round((1 - u * u) * CAP_N); // entra acelerando y traba
+  } else if (t < tTurn + tPush + tOut + tHold + tIn + T_BACK) {
+    once('back', () => { if (cap) sounds.seat(); });
+    const u = (t - tTurn - tPush - tOut - tHold - tIn) / T_BACK;
+    k = Math.round((1 - u) * kn); // la rueda vuelve sola a I
+  } else {
+    ej = null;
+    if (cap) { ui.level[n - 1] = 10; flash(`NEW CAPSULE · GEL ${n} · ${GEL_NAMES[n - 1]} · FULL`); }
+    else flash(`GEL ${n} READY TO SWAP · SEE IT FROM THE BACK`);
+    sync();
+    return 0;
   }
-  return Math.round(k);
+  return clamp(k, 0, seqN(view, n));
 }
 $$('[data-eject]').forEach((b) => b.addEventListener('click', eject));
 
@@ -481,30 +591,49 @@ function draw(f, p) {
   const pw = Math.round(rect.w * dpr), ph = Math.round(rect.h * dpr);
   if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
   let im = still || nearest(f);
-  if (ejK && f === pOf('back') * FPT && ejImgs[ejN + '-' + ejK]) im = ejImgs[ejN + '-' + ejK];
+  const ejIm = ej && ejK ? ejImgs[`${ej.view}-${ej.n}-${ejK}`] : null;
+  if (ejIm && f === pOf(ej.view) * FPT) im = ejIm;
   if (!im) return;
   g.imageSmoothingQuality = 'high';
   g.clearRect(0, 0, pw, ph);
-  g.drawImage(im, 0, 0, pw, ph);
+  // Entre dos cuadros se funden los dos según dónde cae el scroll: el giro no salta de a un cuadro.
+  const fp = clamp(p * FPT, 0, D.frames - 1), f0 = Math.floor(fp), a = fp - f0;
+  const A = bmps.get(f0), B = bmps.get(f0 + 1);
+  if (im !== still && im !== ejIm && A && B && a > 0.03 && a < 0.97) {
+    g.drawImage(A, 0, 0, pw, ph);
+    g.globalAlpha = a;
+    g.drawImage(B, 0, 0, pw, ph);
+    g.globalAlpha = 1;
+  } else g.drawImage(im, 0, 0, pw, ph);
   stage.classList.add('drawn');
 }
 
+// El recorrido sigue al scroll con una inercia corta: en el celular el scroll llega a saltos y así el giro queda continuo.
+let shownP = null, lastT = 0;
 function update() {
-  const p = progress();
+  const target = progress();
+  const now = performance.now(), dt = Math.min(64, now - (lastT || now));
+  lastT = now;
+  if (shownP === null || Math.abs(target - shownP) > 1.5) shownP = target;
+  else shownP += (target - shownP) * (1 - Math.exp(-dt / 85));
+  if (Math.abs(target - shownP) < 0.001) shownP = target;
+  else dirty = true;
+  const p = shownP;
   lastP = p;
   const f = clamp(Math.round(p * FPT), 0, D.frames - 1);
+  keepDecoded(f);
   placeBox(p);
   draw(f, p);
   drawCallouts(p, f);
   placeDisplay(f);
   placeHotspots(p, f);
   placeLeds(f);
-  if (Math.abs(p - pOf('back')) < 0.6) loadEject();
+  for (const v of EJ_VIEWS) if (Math.abs(p - pOf(v)) < 0.6) loadEject(v);
   stage.dataset.view = ORDER[Math.round(p)];
 }
 function frame() {
   requestAnimationFrame(frame);
-  if (ej) { ejN = ej.n; ejK = ejectFrame(performance.now()); dirty = true; } // la cápsula se mueve sola
+  if (ej) { ejK = ejectFrame(performance.now()); dirty = true; } // la rueda y la cápsula se mueven solas
   else if (ejK) { ejK = 0; dirty = true; }
   if (!D || !dirty) return;
   dirty = false;
@@ -524,7 +653,7 @@ addEventListener('resize', () => (dirty = true));
     loadFrames();
     setStatus(ready());
     stage.classList.add('ready');
-    if (location.search.includes('debug')) window.__cu = { update, D, imgs, act, control, ui, level, sounds, goto: (i) => steps[i].scrollIntoView({ block: 'center' }) };
+    if (location.search.includes('debug')) window.__cu = { update, D, bmps, blobs, act, control, ui, level, sounds, goto: (i) => steps[i].scrollIntoView({ block: 'center' }) };
     requestAnimationFrame(frame);
   } catch (err) {
     console.error(err);

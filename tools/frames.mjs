@@ -32,13 +32,17 @@ if (process.argv[2] === '--stills') {
 }
 
 if (process.argv[2] === '--eject') {
-  // Cápsulas saliendo (MODE = "eject"): c<n>-e<i>.png → assets/frames/eject/{1600,960}/. El cuadro 0 es la cápsula
-  // en su lugar (igual al plano de atrás), así que no se sube.
+  // Rueda y cápsulas (MODE = "eject"): <vista>-c<n>-NN.png → assets/frames/eject/{1600,960}/.
+  // Antes se borran los cuadros viejos (c<n>-eNN) para no dejar archivos sueltos.
   const src = path.resolve(process.argv[3]);
-  const files = fs.readdirSync(src).filter((f) => /^c\d-e\d+\.png$/.test(f) && !/-e00\.png$/.test(f) && fs.statSync(path.join(src, f)).size > 0);
-  for (const s of SIZES) fs.mkdirSync(path.join(ROOT, 'assets/frames/eject', String(s)), { recursive: true });
+  const files = fs.readdirSync(src).filter((f) => /^(side|back)-c\d-\d+\.png$/.test(f) && fs.statSync(path.join(src, f)).size > 0);
+  for (const s of SIZES) {
+    const dir = path.join(ROOT, 'assets/frames/eject', String(s));
+    fs.mkdirSync(dir, { recursive: true });
+    for (const old of fs.readdirSync(dir)) if (/^c\d-e\d+\.webp$/.test(old)) fs.unlinkSync(path.join(dir, old));
+  }
   await Promise.all(files.map((f) => Promise.all(SIZES.map((s) => save(path.join(src, f), s, path.join(ROOT, 'assets/frames/eject', String(s), f.replace('.png', '.webp')))))));
-  console.log(`${files.length} cuadros de cápsulas → assets/frames/eject`);
+  console.log(`${files.length} cuadros de la rueda y las cápsulas → assets/frames/eject`);
   process.exit(0);
 }
 

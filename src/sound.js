@@ -2,10 +2,33 @@
 // El audio arranca recién con el primer toque del usuario, como piden los navegadores.
 let ctx = null, out = null, sfx = null, verb = null;
 
+// iPhone sin audioSession (iOS viejo): un <audio> mudo en loop pasa la página a modo "reproducción",
+// y con eso el Web Audio suena aunque la llave de silencio esté puesta.
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let unlocked = false;
+function unlockIOS() {
+  if (unlocked || !isIOS || navigator.audioSession) return;
+  unlocked = true;
+  const n = 4000, buf = new ArrayBuffer(44 + n), v = new DataView(buf);
+  const s = (o, t) => [...t].forEach((ch, i) => v.setUint8(o + i, ch.charCodeAt(0)));
+  s(0, 'RIFF'); v.setUint32(4, 36 + n, true); s(8, 'WAVE'); s(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+  s(36, 'data'); v.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+  const el = new Audio(URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })));
+  el.loop = true; el.setAttribute('playsinline', '');
+  el.play().catch(() => {});
+}
+
 function audio() {
-  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return ctx; }
+  unlockIOS();
+  // "suspended" o "interrupted" (iPhone, después de una llamada o al volver a la pestaña): se reanuda con el toque.
+  if (ctx) { if (ctx.state !== 'running') ctx.resume(); return ctx; }
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return null;
+  // En el iPhone, Web Audio se calla con la llave de silencio; "playback" le pide a Safari que suene igual (como un video).
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* navegadores sin audioSession */ }
   ctx = new AC();
   out = ctx.createDynamicsCompressor();
   out.threshold.value = -14; out.ratio.value = 3;
@@ -160,6 +183,7 @@ export function musicOn() { return !!music; }
 export function startMusic() {
   const c = audio(); if (!c || music) return;
   const bus = gain(0.0001, out);
+  bus.gain.setValueAtTime(0.0001, c.currentTime); // Safari necesita el punto de partida para la rampa
   bus.gain.exponentialRampToValueAtTime(0.45, c.currentTime + 2.5);
   const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200; lp.connect(bus);
   const echo = c.createDelay(); echo.delayTime.value = STEP * 3;

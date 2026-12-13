@@ -5,7 +5,7 @@
 export const CENTER = [0.1527, 0, 0.0081];
 export const FOV = 30; // ángulo de visión vertical por defecto (grados); cada plano puede tener el suyo
 export const ASPECT = 16 / 9; // cuadros apaisados, a pantalla completa
-export const FPT = 24; // cuadros por transición entre dos planos
+export const FPT = 48; // cuadros por transición entre dos planos
 
 // Planos del recorrido, cerca del producto y como en una película (ver keyshot/ESTILO-TE.md).
 // az = giro alrededor del producto (0 = frente, 90 = lado de la rueda, 180 = atrás), el = altura (grados),
@@ -14,21 +14,24 @@ export const FPT = 24; // cuadros por transición entre dos planos
 // pool = charco de luz detrás del producto [x, y, radio] en fracciones del cuadro.
 export const VIEWS = {
   hero:    { az: -28, el: 9,   d: 0.6,  t: [0.068, 0.122, -0.01], fov: 34, fx: 0.4, pool: [0.37, 0.84, 0.42] },
-  side:    { az: 94,  el: 5,   d: 0.56, t: [0, 0.122, 0.03],      fov: 30, fx: 0.556, pool: [0.6, 0.8, 0.36] },
-  back:    { az: 210, el: 28,  d: 0.46, t: [-0.05, 0.13, 0.016],  fov: 30, fx: 0.377, pool: [0.38, 0.74, 0.4] },
+  side:    { az: 104, el: 10,  d: 0.19, t: [0.06, 0.185, 0.005],   fov: 30, fx: 0.62, pool: [0.62, 0.5, 0.45] },
+  back:    { az: 146, el: 22,  d: 0.56, t: [0.02, 0.15, -0.02],   fov: 30, fx: 0.6, pool: [0.6, 0.74, 0.4] },
+  rear:    { az: 204, el: 16,  d: 0.15, t: [-0.025, 0.016, -0.058], fov: 30, fx: 0.64, pool: [0.64, 0.62, 0.45] },
   under:   { az: 24,  el: -14, d: 0.27, t: [0, 0.13, 0.03],       fov: 34, fx: 0.511, pool: [0.52, 0.5, 0.5] },
-  panel:   { az: 18,  el: 40,  d: 0.33, t: [0.062, 0.185, 0.018], fov: 28, fx: 0.305, pool: [0.32, 0.52, 0.5] },
+  panel:   { az: 18,  el: 40,  d: 0.33, t: [0.062, 0.185, 0.018], fov: 28, fx: 0.305, mfx: 0.27, pool: [0.32, 0.52, 0.5] },
   display: { az: 0,   el: 70,  d: 0.33, t: [-0.03, 0.205, 0.006], fov: 30, fx: 0.584, pool: [0.57, 0.5, 0.46] },
   colors:  { az: -30, el: 14,  d: 0.95, t: [0, 0.11, 0],          fov: 24, fx: 0.492, pool: [0.48, 0.7, 0.3] },
 };
 export const ORDER = Object.keys(VIEWS);
+// mfx = centro del recorte en el celular, cuando no es el mismo que fx (en el panel, para que entre la rueda de dosis).
+for (const v of Object.values(VIEWS)) v.mfx ??= v.fx;
 
 // En compu el cuadro se corre de costado para que el producto quede del lado libre del texto:
 // [punto del recorrido, corrimiento en fracciones del ancho de la pantalla]. En el celular no se usa.
 // Paradas del recorrido que no son un plano (el texto frena entre dos vistas): también llevan foto 4K.
 export const STOPS = { touch: 0.5 };
 
-export const SHIFT = [[0, 0], [0.5, 0.14], [1, 0], [3, 0], [4, 0.3], [5, 0.04], [6, 0.08]];
+export const SHIFT = [[0, 0], [0.5, 0.14], [1, 0], [4, 0], [5, 0.3], [6, 0.04], [7, 0.08]];
 
 // Planos macro para la sección de detalles (fotos sueltas, 16:9). Mismo formato que VIEWS.
 export const MACROS = {
@@ -55,8 +58,15 @@ export const COLORS = [
 
 // Flechas de cada plano. to = punto de la etiqueta dentro del cuadro (0..1; en pantallas angostas se acomoda).
 export const CALLOUTS = {
-  side: [{ text: 'CAPSULE EJECT BUTTON', from: ['wheel'], to: [0.86, 0.3] }],
-  back: [{ text: 'GEL CAPSULES ×3', from: ['capsule1', 'capsule2', 'capsule3'], to: [0.64, 0.12] }],
+  side: [{ text: 'TURN TO I · II · III, THEN PRESS', from: ['wheel'], to: [0.62, 0.14], pill: true }],
+  back: [
+    { text: 'GEL CAPSULES ×3', from: ['capsule1', 'capsule2', 'capsule3'], to: [0.8, 0.1] },
+    { text: 'TURN + PRESS TO EJECT', from: ['wheel'], to: [0.4, 0.22], pill: true },
+  ],
+  rear: [
+    { text: 'USB-C · 5 V IN', from: ['usb'], to: [0.5, 0.3] },
+    { text: 'POWER SWITCH', from: ['power'], to: [0.86, 0.3], pill: true },
+  ],
   under: [{ text: 'GEL DISPENSER', from: ['nozzle'], to: [0.86, 0.44] }],
   panel: [
     { text: 'DOSE', from: ['dose'], to: [0.07, 0.72] },

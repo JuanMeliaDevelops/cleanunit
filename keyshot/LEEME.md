@@ -1,6 +1,6 @@
 # Renders de KeyShot para la web
 
-La web recorre **145 cuadros** con el scroll: 7 planos cerrados, con 24 cuadros de transición entre cada uno.
+La web recorre **337 cuadros** con el scroll: 8 planos cerrados, con 48 cuadros de transición entre cada uno.
 Son 16:9, de 1920 × 1080, con fondo transparente. La web pone detrás el estudio oscuro y el charco de luz.
 Además hay **7 macros** (la última, m-rear, es el panel trasero con el USB-C y la llave) para la sección de detalles. Las cámaras salen de `src/views.js`. Si cambiás algo ahí, corré `npm run keyshot` y se regenera `cleanunit_frames.py`.
 
@@ -59,7 +59,7 @@ Modos (`CU_MODE`):
 | modo | qué hace |
 |---|---|
 | `keys` | un cuadro por plano: para revisar encuadre y luz (`CU_WIDTH=800`, `CU_SAMPLES=64`), o en 4K (`CU_WIDTH=3840`) para las fotos de reposo de la web |
-| `frames` | los 145 cuadros; si se corta, sigue desde el último |
+| `frames` | los 337 cuadros; si se corta, sigue desde el último |
 | `macros` | las 6 fotos de detalle |
 | `colors` | las 4 fotos de las tarjetas de color: pinta el cuerpo de cada color (metal de color con el hex de `src/views.js`) y al terminar lo deja en aluminio |
 | `cameras` | crea cámaras guardadas `cu_*` para mirarlas en el visor |
@@ -103,3 +103,7 @@ Guion sugerido: unos 30 s, 1920 × 1080, 24 fps, con la misma luz `cu-studio.hdr
 | 8 | Cierre: producto entero, chico, en el charco de luz | — | reposo | 3 s |
 - Cápsulas saliendo: `CU_MODE="eject"` (`CU_EJECT_N` cuadros, `CU_EJECT_MM` milímetros, `CU_EJECT_CAPS="1,2,3"`). Desde la vista de atrás, cada cápsula sube y el .bip no se guarda. Las piezas tienen los ejes del CAD: el script mide qué eje local las sube antes de moverlas. Más de ~20 mm y la cápsula se sale del cuadro por arriba.
 - Un solo plano en 4K: `CU_MODE="keys"` con `CU_ONLY="hero"` (lista separada por comas).
+
+## Rueda de expulsión
+
+La rueda del costado (`Boton eyect`) tiene I, II y III con una D cada uno; la paleta tiene otra D. En reposo apunta a I. El modo `eject` la gira (un cuarto de vuelta por número, `CU_KNOB_STEP` cuadros cada uno), la aprieta `CU_KNOB_MM` y, en la vista `back`, sube la cápsula. KeyShot aplica cada `applyTransform` en los ejes propios de la pieza, así que después de cada giro el script mide dónde quedó el centro de la rueda y la devuelve a su eje.

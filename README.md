@@ -10,7 +10,7 @@ Va en `cleanunit.bymeliadesign.com`.
 
 ## Cómo funciona
 
-El recorrido no es 3D en vivo. Son 145 cuadros de KeyShot, de 1920 × 1080 con fondo transparente: 7 planos con 24 cuadros de transición entre cada uno, que el scroll va pasando.
+El recorrido no es 3D en vivo. Son 337 cuadros de KeyShot, de 1920 × 1080 con fondo transparente: 8 planos con 48 cuadros de transición entre cada uno, que el scroll va pasando. Entre dos cuadros la web los funde y sigue al scroll con una inercia corta, así el giro es continuo también en el celular.
 
 - La web pone detrás el fondo oscuro y un charco de luz que sigue al producto.
 - Las flechas, las teclas que se tocan y el video del display se ubican con `assets/frames/frames.json`, que guarda dónde cae cada pieza en cada cuadro.
@@ -28,7 +28,7 @@ Archivos:
 - `tools/dev/frames.html` + `src/dev/frames.js`: réplica en three.js para probar planos y generar `frames.json`.
 - `tools/frames.mjs`: pasa los PNG de KeyShot a webp de 1600 y 960 px, y los planos 4K de reposo a 2880 px.
 - `SHIFT` en `src/views.js`: en compu corre el cuadro de costado en algunos puntos del recorrido, para que el producto quede del lado libre del texto (01, controles y display).
-- Cápsulas: `CU_MODE="eject"` renderiza cada cápsula subiendo desde la vista de atrás (`c<n>-e<i>.png`); `node tools/frames.mjs --eject <carpeta>/eject` los pasa a `assets/frames/eject`. La web los pasa ida y vuelta al tocar eject en 03.
+- Rueda y cápsulas: `CU_MODE="eject"` gira la rueda del costado hasta I, II o III (D sobre D), la aprieta y, desde la vista de atrás, sube la cápsula. Sale `<vista>-c<n>-NN.png` para `side` (02) y `back` (03). `node tools/frames.mjs --eject <carpeta>/eject` los pasa a `assets/frames/eject`; la web los reproduce ida y vuelta al tocar eject.
 - `tools/te-logo.mjs <imagen> assets/img/te-logo.webp`: el logo de TE para el crédito del pie (claro sobre transparente, 96 px de alto).
 - `tools/dimensions.mjs <original> assets/img/dimensions.webp`: los planos de medidas como líneas claras sobre transparente (se ven sobre el fondo de la página sin recuadro).
 - `tools/lineup.mjs`: recorta las fotos de color con el mismo recuadro para la sección de colores (la web muestra carbon black, midnight blue y silver purple).

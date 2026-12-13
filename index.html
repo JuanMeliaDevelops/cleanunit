@@ -36,10 +36,10 @@
 </head>
 <body>
   <header class="top">
-    <a class="wordmark" href="/" aria-label="CLEANUNIT_1, top of the page">cleanunit_1</a>
+    <a class="wordmark" href="/" aria-label="CLEANUNIT_1, top of the page"><svg class="glyph" viewBox="0 0 20 24" aria-hidden="true"><path d="M14.6 2.2 16.4 3.4V21.8H3.4V19.2H12.2V9.8H3.6L2.4 8.6Z"/><circle cx="6.4" cy="6.9" r="0.9"/></svg>cleanunit_1</a>
     <nav>
-      <a href="#action">in action</a>
       <a href="#rear">rear</a>
+      <a href="#action">in action</a>
       <a href="#colors">colors</a>
       <a href="#specs">specs</a>
       <a href="#behind">behind the concept</a>
@@ -85,37 +85,48 @@
         </article>
 
         <article class="step" data-p="1" data-side="left">
-          <p class="label"><b>02</b> capsule eject button</p>
-          <h2>eject. swap. done.</h2>
-          <p>pick a gel with 1 · 2 · 3, then press the eject button on the side. only the capsule you picked pops up from the back: pull it out, slide a full one in until it clicks.</p>
+          <p class="label"><b>02</b> capsule eject wheel</p>
+          <h2>d on d. press. swap.</h2>
+          <p>the wheel on the side has three marks: I, II and III, each with a small d. turn the wheel until its d meets the d of the capsule you want, then press it. only that capsule pops up from the back.</p>
+          <p class="try">try it: pick a gel and watch the wheel turn to it.</p>
+          <div class="deck" role="group" aria-label="Turn the wheel to a capsule and press it">
+            <div class="grp"><p>capsule</p><div><button type="button" data-gel="1" aria-pressed="false">I</button><button type="button" data-gel="2" aria-pressed="true">II</button><button type="button" data-gel="3" aria-pressed="false">III</button></div></div>
+            <div class="grp"><p>wheel</p><div><button type="button" data-eject aria-pressed="false" class="orange wide">turn + press</button></div></div>
+          </div>
         </article>
 
-        <article class="step" data-p="2" data-side="right">
+        <article class="step" data-p="2" data-side="left">
           <p class="label"><b>03</b> gel capsules</p>
           <h2>three gels. one unit.</h2>
-          <p>three capsules sit in the back, one gel each. pick one, eject it, swap it. usb-c and the power switch stay hidden where you don’t need to see them.</p>
+          <p>three capsules sit in the back, one gel each. pick one, turn and press the wheel, swap it.</p>
           <ul class="gels">
             <li style="--g:#7da7d6"><b>1</b><span>fresh</span><em>70% alcohol, no scent</em></li>
             <li style="--g:#f0922b"><b>2</b><span>citrus</span><em>with orange oil</em></li>
             <li style="--g:#d8357f"><b>3</b><span>rose</span><em>with aloe, for dry hands</em></li>
           </ul>
-          <p class="try">try it: pick a gel, then eject its capsule.</p>
+          <p class="try">try it: pick a gel and press eject. the wheel turns, the capsule comes up.</p>
           <div class="deck" role="group" aria-label="Eject a capsule">
             <div class="grp"><p>gel selection</p><div><button type="button" data-gel="1" aria-pressed="false">1</button><button type="button" data-gel="2" aria-pressed="true">2</button><button type="button" data-gel="3" aria-pressed="false">3</button></div></div>
             <div class="grp"><p>capsule</p><div><button type="button" data-eject aria-pressed="false" class="orange wide">eject</button></div></div>
           </div>
         </article>
 
-        <article class="step" data-p="3" data-side="left">
-          <p class="label"><b>04</b> gel dispenser</p>
+        <article class="step" id="rear" data-p="3" data-side="left">
+          <p class="label"><b>04</b> rear panel</p>
+          <h2>power at the back.</h2>
+          <p>one usb-c port, one switch. both low on the back, so the front stays clean and the cable stays out of your way.</p>
+        </article>
+
+        <article class="step" data-p="4" data-side="left">
+          <p class="label"><b>05</b> gel dispenser</p>
           <h2>hands under. gear on top.</h2>
           <p>the dispenser drops exactly the dose you asked for. the microfiber mat below keeps the desk dry and wipes your gear clean.</p>
         </article>
 
-        <!-- 05: un solo bloque de controles que queda fijo mientras la cámara pasa del panel al display. -->
+        <!-- 06: un solo bloque de controles que queda fijo mientras la cámara pasa del panel al display. -->
         <div class="duo">
           <article class="duo-body">
-            <p class="label"><b>05</b> controls &amp; display</p>
+            <p class="label"><b>06</b> controls &amp; display</p>
             <h2>controls you learn by feel.</h2>
             <p>turn the dose, pick gel 1, 2 or 3, hit push. the glass display answers every move, and every push ends with a moo!</p>
             <p class="try">try it: tap the keys on the product or here. drag the dose knob sideways. keep scrolling to see the display from above.</p>
@@ -127,37 +138,24 @@
               <div class="grp"><p>demo</p><div><button type="button" data-act="power" aria-pressed="false" class="wide">power on</button><button type="button" data-act="empty" aria-pressed="false" class="wide">empty gel</button></div></div>
             </div>
           </article>
-          <i class="step step--mark" data-p="4" aria-hidden="true"></i>
           <i class="step step--mark" data-p="5" aria-hidden="true"></i>
+          <i class="step step--mark" data-p="6" aria-hidden="true"></i>
         </div>
 
-        <article class="step" id="action" data-p="5" data-side="left">
-          <p class="label"><b>06</b> see it in action</p>
+        <article class="step" id="action" data-p="6" data-side="left">
+          <p class="label"><b>07</b> see it in action</p>
           <h2>power on. pick a gel. push.</h2>
           <p>the full interface, on the product and with its sounds: from the boot logo to the last drop.</p>
           <div><button class="play" type="button" data-act="full" aria-pressed="false"><span>play the full demo</span><i>1:06</i></button></div>
         </article>
 
-        <article class="step" data-p="6" data-side="left">
-          <p class="label"><b>07</b> the whole unit</p>
+        <article class="step" data-p="7" data-side="left">
+          <p class="label"><b>08</b> the whole unit</p>
           <h2>one unit. a calmer desk.</h2>
           <p>this is the main finish: raw aluminium, brushed and left as it is. gel, dose and a soft place for your gear, in 140 mm of desk.</p>
           <p class="try">three more colors below ↓</p>
         </article>
       </div>
-    </section>
-
-    <section class="rear" id="rear" aria-labelledby="rear-title">
-      <header class="sec-head reveal">
-        <p class="label"><b>08</b> rear panel</p>
-        <h2 id="rear-title">power at the back.</h2>
-        <p>one usb-c port, one switch. both behind the unit, so the front stays clean and the cable stays out of your way.</p>
-      </header>
-      <figure class="rear-shot reveal"><div class="rear-in">
-        <img src="/assets/img/m-rear-960.webp" srcset="/assets/img/m-rear-960.webp 960w, /assets/img/m-rear.webp 1600w, /assets/img/m-rear-full.webp 2400w" sizes="100vw" width="1600" height="900" loading="lazy" decoding="async" alt="The back of CLEANUNIT_1: a USB-C port and the orange power switch, low on the rear panel">
-        <span class="pin" style="--x:33.3%;--y:52.6%"><i></i><b>usb-c · 5 v in</b></span>
-        <span class="pin pin--o" style="--x:48.6%;--y:56%"><i></i><b>power switch</b></span>
-      </div></figure>
     </section>
 
     <section class="colors" id="colors" aria-labelledby="colors-title">
@@ -205,6 +203,10 @@
         <figure class="reveal" data-full="/assets/img/m-mat-full.webp">
           <img src="/assets/img/m-mat-960.webp" srcset="/assets/img/m-mat-960.webp 960w, /assets/img/m-mat.webp 1600w" sizes="(max-width: 759px) 100vw, 50vw" width="1600" height="900" loading="lazy" alt="The curved base of the body with the microfiber mat">
           <figcaption><p class="label">microfiber mat</p><span>one c-shaped profile. a soft place for your gear.</span></figcaption>
+        </figure>
+        <figure class="wide reveal" data-full="/assets/img/m-rear-full.webp">
+          <img src="/assets/img/m-rear-960.webp" srcset="/assets/img/m-rear-960.webp 960w, /assets/img/m-rear.webp 1600w" sizes="100vw" width="1600" height="900" loading="lazy" alt="The back of the unit: a USB-C port and the orange power switch">
+          <figcaption><p class="label">rear panel</p><span>usb-c in, one switch. out of sight.</span></figcaption>
         </figure>
       </div>
     </section>

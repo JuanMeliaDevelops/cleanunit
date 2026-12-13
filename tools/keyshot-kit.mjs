@@ -267,18 +267,100 @@ elif MODE == "eject":
         v[k] = mm / s
         shift(cap, v)
     up_axis.cache = {}
-    apply(VIEWS["back"])
-    for k in EJECT_CAPS:
-        cap = caps[k - 1]
-        at = 0.0
-        for i in range(EJECT_N):
-            t = i / float(EJECT_N - 1)
-            want = EJECT_MM * (1 - (1 - t) ** 3)    # sale rápido y frena
-            move(cap, want - at)
-            at = want
-            render(os.path.join(OUT, "eject", "c%d-e%02d.png" % (k, i)), SAMPLES)
-            print("eject", k, i, round(at, 1))
-        move(cap, -at)
+    # Rueda de expulsión ("Boton eyect", al costado). Alrededor tiene I, II y III, cada uno con una D; la paleta tiene otra D.
+    # Se gira la rueda hasta que su D quede en el número de la cápsula y se aprieta: sale esa cápsula.
+    # En reposo la paleta apunta a I. Por cada vista de CU_EJECT_VIEWS y cada cápsula se renderiza una secuencia
+    # <vista>-c<k>-NN.png: giro hasta el número, apretado y (solo en "back") la cápsula subiendo.
+    # Las transformaciones de applyTransform son en ejes de la escena y alrededor del origen.
+    KNOB_STEP = opt("CU_KNOB_STEP", 3, int)     # cuadros por cada cuarto de vuelta
+    KNOB_PUSH = opt("CU_KNOB_PUSH", 2, int)     # cuadros del apretado
+    KNOB_MM = opt("CU_KNOB_MM", 3.0, float)
+    EJECT_VIEWS = [v for v in opt("CU_EJECT_VIEWS", "side,back").split(",") if v]
+    knobs = [n for n in lux.getSceneTree().find(name="Boton eyect") if not n.isHidden()] or list(lux.getSceneTree().find(name="Boton eyect"))
+    knob = knobs[0]
+    wheel = [c for c in knob.getChildren() if c.getName() == "Cuerpo2"][0]   # la rueda moleteada: su centro está sobre el eje
+    PIVOT = vec(wheel.getCenter())
+    def tr(n, v):
+        n.applyTransform(luxmath.Matrix().makeIdentity().translate(luxmath.Vector(tuple(v))))
+    def effect():
+        # Cuánto se mueve el centro de la rueda en la escena por cada milímetro en cada eje propio de la pieza.
+        cols = []
+        for kk in range(3):
+            v = [0.0, 0.0, 0.0]
+            v[kk] = 1.0
+            c0 = vec(wheel.getCenter())
+            tr(knob, v)
+            c1 = vec(wheel.getCenter())
+            tr(knob, [-x for x in v])
+            cols.append([c1[ii] - c0[ii] for ii in range(3)])
+        return cols
+    def solve(cols, d):
+        # Resuelve cols · v = d (3×3, regla de Cramer).
+        A = [[cols[c][r] for c in range(3)] for r in range(3)]
+        def det(M):
+            return (M[0][0] * (M[1][1] * M[2][2] - M[1][2] * M[2][1]) - M[0][1] * (M[1][0] * M[2][2] - M[1][2] * M[2][0]) + M[0][2] * (M[1][0] * M[2][1] - M[1][1] * M[2][0]))
+        D = det(A)
+        out = []
+        for c in range(3):
+            M = [row[:] for row in A]
+            for r in range(3):
+                M[r][c] = d[r]
+            out.append(det(M) / D)
+        return out
+    def place(target):
+        # Lleva el centro de la rueda al punto target (en la escena), sin girarla.
+        for _ in range(3):
+            c = vec(wheel.getCenter())
+            d = [target[ii] - c[ii] for ii in range(3)]
+            if max(abs(x) for x in d) < 0.005:
+                return
+            tr(knob, solve(effect(), d))
+    def turn(deg):
+        # Giro alrededor del eje de la rueda (eje x de la escena); después se la devuelve a su lugar.
+        # Negativo = de I hacia II y III (horario visto desde afuera).
+        c = vec(wheel.getCenter())
+        knob.applyTransform(luxmath.Matrix().makeIdentity().rotateAroundAxis(luxmath.Vector((1.0, 0.0, 0.0)), deg))
+        place(c)
+    push_dir = -1.0 if PIVOT[0] > 152.7 else 1.0
+    print("rueda: centro", [round(x, 1) for x in PIVOT])
+    for view in EJECT_VIEWS:
+        apply(VIEWS[view])
+        for k in EJECT_CAPS:
+            cap = caps[k - 1]
+            i = 0
+            def shot():
+                render(os.path.join(OUT, "eject", "%s-c%d-%02d.png" % (view, k, i)), SAMPLES)
+            target = -90.0 * (k - 1)
+            n_turn = KNOB_STEP * (k - 1)
+            turned = 0.0
+            for j in range(1, n_turn + 1):
+                t = j / float(n_turn)
+                want = target * (t * t * (3 - 2 * t))
+                turn(want - turned)
+                turned = want
+                i += 1
+                shot()
+            pushed = 0.0
+            for j in range(1, KNOB_PUSH + 1):
+                want = KNOB_MM * j / float(KNOB_PUSH)
+                place([PIVOT[0] + push_dir * want, PIVOT[1], PIVOT[2]])
+                pushed = want
+                i += 1
+                shot()
+            at = 0.0
+            if view == "back":
+                for j in range(1, EJECT_N):
+                    t = j / float(EJECT_N - 1)
+                    want = EJECT_MM * (1 - (1 - t) ** 3)    # sale rápido y frena
+                    move(cap, want - at)
+                    at = want
+                    i += 1
+                    shot()
+            print("eject", view, k, "cuadros", i, "giro", turned, "subió", round(at, 1))
+            move(cap, -at)
+            place(PIVOT)
+            turn(-turned)
+            place(PIVOT)
 
 elif MODE == "macros":
     for name, c in MACROS.items():
