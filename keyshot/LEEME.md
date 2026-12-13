@@ -8,7 +8,7 @@ El script es `cleanunit_frames.py`. Tiene adentro la posición exacta de la cám
 
 ## 1. Preparar la escena
 
-- Abrí `render LAST.bip`.
+- Abrí `render LAST.bip`. Busca los rótulos (PUSH, MODE, 1·2·3…) en `Descargas/CU-01`; si no están, copiá ahí `Interface/Assets` y `Interface/4x` de la entrega final, o los botones salen lisos.
 - **Display en negro.** Sacale la textura de la interfaz y dejá el vidrio negro brillante. La web le apoya el video encima y lo cambia según la tecla que toques. Si el video queda "quemado" en el render, eso no se puede hacer.
 - **Fondo transparente con sombra.** En *Environment* dejá *Ground shadows* activado. En *Image* (o *Render > Output*) activá *Include alpha (transparency)*. El script también lo pide. Después yo apoyo los cuadros sobre el gris exacto de la página.
 - **Cuerpo blanco.** Los colores se hacen aparte (paso 4).
@@ -22,6 +22,15 @@ El script es `cleanunit_frames.py`. Tiene adentro la posición exacta de la cám
 4. Comparalas con `keyshot/ref`. Tienen que mostrar el mismo encuadre; lo que cambia es la calidad.
 5. Si la consola dice **"OJO … la cámara quedó en …"**, o un encuadre no coincide, mandame la carpeta `test` y lo ajusto.
 
+El script trabaja con una cámara propia, **"CU web"**: tu "Cámara 1" no se toca y al terminar vuelve a quedar activa. Hace falta así porque KeyShot renderiza la cámara *guardada*: si solo movés el visor, todos los renders salen con la cámara anterior.
+
+En vez de editar el archivo, podés elegir el modo desde la consola antes de correrlo:
+
+```
+CU_MODE = "frames"; CU_SAMPLES = 32
+exec(open(r"<ruta>\cleanunit_frames.py", encoding="utf-8").read())
+```
+
 Con `MODE = "cameras"` el script crea además 8 cámaras guardadas (`cu_hero`, `cu_back`, …) para mirarlas en el visor.
 
 ## 3. Renderizar el recorrido
@@ -30,7 +39,7 @@ Con `MODE = "cameras"` el script crea además 8 cámaras guardadas (`cu_hero`, `
 2. Salen `f000.png` … `f168.png`, de 1400 × 1400, en `Escritorio/cleanunit_frames`.
 3. Si se corta o cerrás KeyShot, volvé a correrlo: sigue desde el último cuadro.
 
-Calculá unos 30–60 s por cuadro según la calidad, o sea 1,5 a 3 horas en total.
+Con 32 muestras y denoise sale limpio y tarda unos 27 s por cuadro: cerca de 75 minutos en total.
 
 ## 4. Una foto por color
 

@@ -209,7 +209,19 @@ FRAMES = [
 ]
 
 
+CAM = "CU web"   # cámara propia: tus cámaras (Cámara 1) no se tocan
+START = lux.getCamera()
+
+
+def use_cam():
+    if CAM in lux.getCameras():
+        lux.setCamera(CAM)
+    else:
+        lux.newCamera(CAM)
+
+
 def apply(c):
+    use_cam()
     p, t = c[:3], c[3:]
     d = [t[i] - p[i] for i in range(3)]
     n = math.sqrt(sum(x * x for x in d))
@@ -218,6 +230,8 @@ def apply(c):
     lux.setCameraDirection(tuple(d))
     lux.setCameraUp((0.0, 1.0, 0.0))
     lux.setCameraFieldOfView(FOV)
+    # KeyShot renderiza la cámara guardada: sin esto vuelve a la anterior.
+    lux.saveCamera()
 
 
 def check(c, label):
@@ -248,18 +262,15 @@ def render(path, samples):
     lux.renderImage(path, SIZE, SIZE, options(samples))
 
 
+MODE = globals().get("CU_MODE", MODE)    # desde la consola: CU_MODE = "frames" antes de correrlo
+COLOR = globals().get("CU_COLOR", COLOR)
+SAMPLES = globals().get("CU_SAMPLES", SAMPLES)
+
 if MODE == "cameras":
     for name, c in VIEWS.items():
         cam = "cu_" + name
-        try:
-            lux.newCamera(cam)
-        except Exception:
-            lux.setCamera(cam)
+        lux.newCamera(cam)
         apply(c)
-        try:
-            lux.saveCamera()
-        except Exception:
-            pass
         check(c, cam)
     print("Listo: cámaras cu_*. Mirá cada una y compará con keyshot/ref.")
 
@@ -277,8 +288,7 @@ elif MODE == "frames":
         if os.path.exists(path):
             continue
         apply(c)
-        if i == 0:
-            check(c, "f000")
+        check(c, "f%03d" % i)
         render(path, SAMPLES)
         print("cuadro %d/%d" % (i + 1, len(FRAMES)))
     print("Listo: " + OUT)
@@ -290,3 +300,6 @@ elif MODE == "color":
 
 else:
     print("MODE tiene que ser cameras, test, frames o color")
+
+if START and START != CAM and MODE != "cameras":
+    lux.setCamera(START)
