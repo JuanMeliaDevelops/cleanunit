@@ -1,50 +1,51 @@
-// Pasa los cuadros del recorrido (f000.png … y c-<color>.png) a webp livianos para la web.
-// Sirve igual para los provisorios de three.js y para los que salen de KeyShot:
-//   node tools/frames.mjs "C:/Users/.../Desktop/cleanunit_frames"
-// Si los PNG tienen transparencia, se apoyan sobre el gris del escenario (--stage en css/style.css, #c9c9c4).
-// Para otro fondo: FRAMES_BG=0xRRGGBB node tools/frames.mjs <carpeta>
-import { execFileSync } from 'child_process';
+// Pasa los cuadros del recorrido (f000.png …) a webp livianos para la web.
+// Los cuadros de KeyShot salen con fondo transparente: la web pone detrás el fondo oscuro y el charco de luz,
+// así que acá se mantiene la transparencia (la sombra de contacto queda en el canal alfa).
+// La transparencia se comprime con pérdida (alphaQuality): sin eso, el ruido de la sombra triplica el peso.
+//   node tools/frames.mjs "C:/Users/.../Desktop/cleanunit_frames/v2"
+// Fotos sueltas (macros): node tools/frames.mjs --stills <carpeta> <salida en assets/img>
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import sharp from 'sharp';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SRC = path.resolve(process.argv[2] || path.join(ROOT, 'tools/dev/shots/frames'));
 const OUT = path.join(ROOT, 'assets/frames');
-const SIZES = [1400, 800];
-const BG = process.env.FRAMES_BG || '0xC9C9C4';
-const QUALITY = 74;
-// KeyShot deja un velo blanco de ~10 % de opacidad en todo el cuadro (el piso). Sobre el gris se ve como un
-// rectángulo claro: se recorta lo que está por debajo de VEIL y se suaviza el resto del borde.
-const VEIL = Number(process.env.FRAMES_VEIL ?? 34);
-const alpha = VEIL > 0 ? `,lutrgb=a='255*pow(max(val-${VEIL}\\,0)/${255 - VEIL}\\,1.6)'` : '';
+const SIZES = [1600, 960]; // ancho; 16:9
+const WEBP = { quality: 80, alphaQuality: 70, effort: 6 };
+const kbOf = (dir) => Math.round(fs.readdirSync(dir).reduce((t, f) => t + fs.statSync(path.join(dir, f)).size, 0) / 1024);
+const save = (src, width, dest) => sharp(src).resize(width).webp(WEBP).toFile(dest);
 
-const files = fs.readdirSync(SRC);
-const ext = ['png', 'tif', 'tiff', 'jpg', 'jpeg'].find((e) => files.includes('f000.' + e));
-if (!ext) { console.error('No encuentro f000.png (ni .tif/.jpg) en ' + SRC); process.exit(1); }
-const count = files.filter((f) => /^f\d{3}\./.test(f) && f.endsWith('.' + ext)).length;
-
-const filter = (n) => {
-  const big = SIZES[0];
-  return `[0:v]scale=${big}:${big}:flags=lanczos,format=rgba${alpha}[f];color=c=${BG}:s=${big}x${big}:r=25[bg];` +
-    `[bg][f]overlay=shortest=1:format=auto,format=rgb24,split=${n}` + SIZES.map((_, i) => `[s${i}]`).join('') + ';' +
-    SIZES.map((s, i) => `[s${i}]scale=${s}:${s}:flags=lanczos[o${i}]`).join(';');
-};
-const outputs = (name) => SIZES.flatMap((s, i) => {
-  fs.mkdirSync(path.join(OUT, String(s)), { recursive: true });
-  return ['-map', `[o${i}]`, '-c:v', 'libwebp', '-quality', String(QUALITY), '-compression_level', '6', ...(name.includes('%') ? ['-start_number', '0', '-f', 'image2'] : ['-frames:v', '1']), path.join(OUT, String(s), name)];
-});
-const ff = (args) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { stdio: 'inherit' });
-
-// Recorrido
-ff(['-framerate', '25', '-i', path.join(SRC, 'f%03d.' + ext), '-filter_complex', filter(SIZES.length), ...outputs('f%03d.webp')]);
-// Colores
-for (const f of files.filter((f) => /^c-[\w-]+\.(png|tif|tiff|jpg|jpeg)$/.test(f))) {
-  ff(['-i', path.join(SRC, f), '-filter_complex', filter(SIZES.length), ...outputs(f.replace(/\.\w+$/, '.webp'))]);
+if (process.argv[2] === '--stills') {
+  // Cada PNG → <nombre>.webp (1600) y <nombre>-960.webp, con transparencia.
+  const [src, dest] = [path.resolve(process.argv[3]), path.join(ROOT, process.argv[4] || 'assets/img')];
+  fs.mkdirSync(dest, { recursive: true });
+  for (const f of fs.readdirSync(src).filter((f) => f.endsWith('.png'))) {
+    const name = f.replace(/\.png$/, '');
+    await save(path.join(src, f), SIZES[0], path.join(dest, name + '.webp'));
+    await save(path.join(src, f), SIZES[1], path.join(dest, name + '-960.webp'));
+    console.log(name);
+  }
+  process.exit(0);
 }
-// Posiciones de las piezas (las genera tools/dev/frames.html; KeyShot usa las mismas cámaras).
-const json = path.join(SRC, 'frames.json');
+
+const SRC = path.resolve(process.argv[2] || path.join(ROOT, 'tools/dev/shots/frames'));
+const files = fs.readdirSync(SRC).filter((f) => /^f\d{3}\.png$/.test(f)).sort();
+if (!files.includes('f000.png')) { console.error('No encuentro f000.png en ' + SRC); process.exit(1); }
+
+for (const s of SIZES) {
+  const dir = path.join(OUT, String(s));
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+}
+// De a 8 en paralelo.
+for (let i = 0; i < files.length; i += 8) {
+  await Promise.all(files.slice(i, i + 8).flatMap((f) =>
+    SIZES.map((s) => save(path.join(SRC, f), s, path.join(OUT, String(s), f.replace('.png', '.webp'))))));
+}
+
+// Posiciones de las piezas en cada cuadro (las genera tools/dev/frames.html con las mismas cámaras).
+const json = path.join(ROOT, 'tools/dev/shots/frames/frames.json');
 if (fs.existsSync(json)) fs.copyFileSync(json, path.join(OUT, 'frames.json'));
 
-const kb = (s) => Math.round(fs.readdirSync(path.join(OUT, String(s))).reduce((t, f) => t + fs.statSync(path.join(OUT, String(s), f)).size, 0) / 1024);
-console.log(`${count} cuadros (${ext}) → assets/frames/` + SIZES.map((s) => `${s}: ${kb(s)} KB`).join(' · '));
+console.log(`${files.length} cuadros → assets/frames/` + SIZES.map((s) => `${s}: ${kbOf(path.join(OUT, String(s)))} KB`).join(' · '));

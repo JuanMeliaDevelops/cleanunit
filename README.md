@@ -1,22 +1,30 @@
 # CLEANUNIT_1 — sitio del producto
 
-Sitio estático del concepto CLEANUNIT_1 (Diseño y Producción 3, UP), con la estética de la lámina:
-recorrido 3D por scroll (three.js), flechas a cada parte, el video de la interfaz en el display,
-planos, ficha técnica y "behind the concept" con el proceso.
+Sitio estático del concepto CLEANUNIT_1 (Diseño y Producción 3, UP), en el idioma de las páginas de producto de teenage engineering:
+
+- estudio oscuro y producto en planos cerrados que se encadenan con el scroll;
+- flechas a cada parte y el video de la interfaz en el display;
+- detalles en macro, colores, planos, ficha técnica y "behind the concept" con el proceso.
 
 Va en `cleanunit.bymeliadesign.com`.
 
 ## Cómo funciona
 
-El recorrido no es 3D en vivo: son 169 cuadros renderizados (8 vistas y 24 cuadros entre cada una) que el scroll va pasando.
-Las flechas, las teclas que se tocan y el video del display se ubican con `assets/frames/frames.json`, que guarda dónde cae cada pieza en cada cuadro.
-Por eso los cuadros de KeyShot tienen que salir con **las mismas cámaras** (ver `keyshot/LEEME.md`).
+El recorrido no es 3D en vivo. Son 145 cuadros de KeyShot, de 1920 × 1080 con fondo transparente: 7 planos con 24 cuadros de transición entre cada uno, que el scroll va pasando.
 
-- `src/views.js`: las vistas (cámara y lugar en pantalla), las flechas y las teclas. Todo sale de acá.
-- `src/main.js`: la web. Elige el cuadro según el scroll, dibuja las flechas, apoya el video sobre el display y dispara los clips (`assets/video/clips`).
-- `keyshot/cleanunit_frames.py`: script para la consola de KeyShot con la cámara exacta de cada cuadro. Se genera con `npm run keyshot`.
-- `tools/dev/frames.html` + `src/dev/frames.js`: los cuadros provisorios en three.js (`src/scene.js`) y `frames.json`.
-- `tools/frames.mjs`: pasa los PNG (provisorios o de KeyShot) a webp de 1400 y 800 px.
+- La web pone detrás el fondo oscuro y un charco de luz que sigue al producto.
+- Las flechas, las teclas que se tocan y el video del display se ubican con `assets/frames/frames.json`, que guarda dónde cae cada pieza en cada cuadro.
+- Ese archivo sale de una réplica en three.js con **las mismas cámaras** (ver `keyshot/LEEME.md`).
+
+Archivos:
+
+- `src/views.js`: los planos (cámara, encuadre, luz de fondo), las macros, las flechas y las teclas. Todo sale de acá.
+- `src/main.js`: la web. Elige el cuadro según el scroll, encuadra el plano en la pantalla, dibuja las flechas, apoya el video sobre el display y dispara los clips (`assets/video/clips`).
+- `keyshot/cleanunit_frames.py`: script de KeyShot con la cámara exacta de cada cuadro y de cada macro. Se genera con `npm run keyshot`.
+- `keyshot/cu-studio.hdr`: la luz de estudio. Se genera con `tools/studio-hdr.mjs`.
+- `keyshot/ESTILO-TE.md`: cómo muestra TE sus productos y qué tomamos.
+- `tools/dev/frames.html` + `src/dev/frames.js`: réplica en three.js para probar planos y generar `frames.json`.
+- `tools/frames.mjs`: pasa los PNG de KeyShot a webp de 1600 y 960 px.
 
 ## Comandos
 
@@ -24,10 +32,15 @@ Por eso los cuadros de KeyShot tienen que salir con **las mismas cámaras** (ver
 npm install
 npm run build                     # src/ → js/app.js
 npm run dev                       # http://localhost:5190
-npm run keyshot                   # regenera el script de KeyShot y las referencias (después de tocar src/views.js)
+npm run keyshot                   # regenera el script de KeyShot (después de tocar src/views.js)
 npm run frames -- "<carpeta>"     # PNG de KeyShot → assets/frames
+npm run frames -- --stills "<carpeta>" assets/img   # fotos sueltas (macros, colores) → webp
 ```
 
-Cuadros provisorios: `npm run dev:frames`, abrir `/tools/dev/frames.html` y correr `renderAll()` y `renderColors()` en la consola; después `npm run frames`.
+Probar planos sin KeyShot:
+
+1. Corré `npm run dev:frames` y abrí `/tools/dev/frames.html`.
+2. En la consola, `keys()` guarda un cuadro por plano y `macros()` las macros.
+3. `renderAll({ images: false })` regenera `frames.json`.
 
 `js/app.js` va en el repo porque Hostinger publica los archivos tal cual.

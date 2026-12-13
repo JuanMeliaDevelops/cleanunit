@@ -1,17 +1,18 @@
-// Recorrido por scroll con cuadros renderizados (KeyShot, o los provisorios de three.js):
-// el scroll elige el cuadro, las flechas salen de la posición guardada de cada pieza,
-// y el video de la interfaz se apoya sobre el display. Las teclas disparan cada animación.
-import { VIEWS, FPT, CALLOUTS, HOTSPOTS } from './views.js';
+// Recorrido por scroll con cuadros renderizados en KeyShot (fondo transparente, 16:9, a pantalla completa):
+// el scroll elige el cuadro, detrás va un charco de luz que sigue al producto, las flechas salen de la posición
+// guardada de cada pieza y el video de la interfaz se apoya sobre el display. Las teclas disparan cada animación.
+import { VIEWS, ORDER, FPT, ASPECT, CALLOUTS, HOTSPOTS } from './views.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = (t) => t * t * (3 - 2 * t);
-const isMobile = () => innerWidth < 760;
+const isMobile = () => innerWidth < 760 || innerWidth / innerHeight < 0.9;
 
 const stage = $('.stage');
 const box = $('.box');
+const pool = $('.pool');
 const canvas = $('.box canvas');
 const g = canvas.getContext('2d');
 const svg = $('.box .callouts svg');
@@ -19,24 +20,24 @@ const labelsEl = $('.box .callouts .labels');
 const disp = $('.box .disp');
 const idle = $('.disp .idle');
 const action = $('.disp .action');
-const statusEl = $('.box .status');
-const steps = $$('.step[data-view]');
-const stepView = steps.map((s) => s.dataset.view);
-const kOf = (v) => stepView.indexOf(v);
+const statusEl = $('.stage .status');
+const steps = $$('.step[data-p]');
+const stepP = steps.map((s) => +s.dataset.p);
+const pOf = (view) => ORDER.indexOf(view);
 
 let D = null; // assets/frames/frames.json
-let size = 800;
+let width = 960;
 const imgs = [];
-const colorImgs = {};
 let dirty = true;
 let stageVisible = true;
 let lastP = 0;
+let rect = { x: 0, y: 0, w: 1, h: 1 };
 
 // ---------- Cuadros ----------
 function loadFrames() {
-  size = box.clientWidth * Math.min(devicePixelRatio, 2) > 900 ? 1400 : 800;
+  width = rect.w * Math.min(devicePixelRatio, 2) > 1100 ? 1600 : 960;
   const n = D.frames;
-  // Primero las vistas, después el resto, de cerca a lejos del punto actual.
+  // Primero los planos, después el resto, de cerca a lejos del punto actual.
   const cur = Math.round(lastP * FPT);
   const order = [...Array(n).keys()].sort((a, b) => (b % FPT === 0) - (a % FPT === 0) || Math.abs(a - cur) - Math.abs(b - cur));
   let i = 0;
@@ -47,7 +48,7 @@ function loadFrames() {
     im.decoding = 'async';
     im.onload = () => { imgs[f] = im; if (Math.abs(f - lastP * FPT) < FPT) dirty = true; next(); };
     im.onerror = next;
-    im.src = `/assets/frames/${size}/f${String(f).padStart(3, '0')}.webp`;
+    im.src = `/assets/frames/${width}/f${String(f).padStart(3, '0')}.webp`;
   };
   for (let k = 0; k < 6; k++) next();
 }
@@ -59,7 +60,7 @@ function nearest(f) {
   return null;
 }
 
-// ---------- Progreso ----------
+// ---------- Progreso: cada texto tiene su punto del recorrido (data-p) ----------
 function progress() {
   const mid = innerHeight * 0.5;
   let idx = 0;
@@ -69,34 +70,39 @@ function progress() {
   }
   const a = steps[idx].getBoundingClientRect();
   const b = steps[idx + 1]?.getBoundingClientRect();
-  if (!b) return idx;
+  if (!b) return stepP[idx];
   const ca = a.top + a.height / 2, cb = b.top + b.height / 2;
   const t = clamp((mid - ca) / (cb - ca));
-  const hold = 0.2; // se queda quieto en cada vista; los cuadros ya traen la aceleración
-  return idx + clamp((t - hold) / (1 - 2 * hold));
+  const hold = 0.18; // se queda quieto en cada plano; los cuadros ya traen la aceleración
+  return lerp(stepP[idx], stepP[idx + 1], clamp((t - hold) / (1 - 2 * hold)));
 }
+const viewLerp = (p, key) => {
+  const i = Math.min(Math.floor(p), ORDER.length - 2), t = ease(clamp(p - i));
+  const A = VIEWS[ORDER[i]][key], B = VIEWS[ORDER[i + 1]][key];
+  return Array.isArray(A) ? A.map((v, k) => lerp(v, B[k], t)) : lerp(A, B, t);
+};
 
-// ---------- Ubicación del cuadro en pantalla ----------
+// ---------- Dónde va el cuadro: cubre la pantalla; en el celular, franja de arriba centrada en el producto ----------
 function placeBox(p) {
   const W = innerWidth, H = innerHeight;
-  const i = Math.min(Math.floor(p), steps.length - 2), t = ease(p - i);
-  const A = VIEWS[stepView[i]], B = VIEWS[stepView[i + 1]];
-  let s, x, y;
+  let w, h, x, y;
   if (isMobile()) {
-    s = Math.min(W, H * 0.56);
-    const top = (v) => (v === 'hero' ? Math.min(210, H * 0.25) : 52);
-    x = (W - s) / 2;
-    y = lerp(top(stepView[i]), top(stepView[i + 1]), t);
+    h = Math.max(H * 0.62, W / ASPECT);
+    w = h * ASPECT;
+    x = clamp(W / 2 - viewLerp(p, 'fx') * w, W - w, 0);
+    y = Math.max(44, H * 0.04);
   } else {
-    const base = Math.min(H * 0.94, W * 0.58);
-    s = base * lerp(A.box[2], B.box[2], t);
-    const room = W / 2 - s / 2 - Math.max(24, W * 0.03);
-    x = W / 2 + lerp(A.box[0], B.box[0], t) * room - s / 2;
-    y = H / 2 + lerp(A.box[1], B.box[1], t) * H - s / 2;
+    w = Math.max(W, H * ASPECT);
+    h = w / ASPECT;
+    x = (W - w) / 2;
+    y = (H - h) / 2;
   }
-  box.style.width = box.style.height = s + 'px';
+  rect = { x, y, w, h };
+  box.style.width = w + 'px';
+  box.style.height = h + 'px';
   box.style.transform = `translate(${x}px, ${y}px)`;
-  return s;
+  const [px, py, pr] = viewLerp(p, 'pool');
+  pool.style.transform = `translate(${x + px * w}px, ${y + py * h}px) scale(${(pr * w) / 100})`;
 }
 
 // ---------- Flechas ----------
@@ -112,30 +118,34 @@ for (const [view, list] of Object.entries(CALLOUTS)) {
     svg.appendChild(path);
     const dots = c.from.map(() => {
       const d = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-      d.setAttribute('r', c.pill ? 4 : 2.2);
+      d.setAttribute('r', c.pill ? 3.5 : 2.4);
       d.setAttribute('class', c.pill ? 'dot pill' : 'dot');
       svg.appendChild(d);
       return d;
     });
-    callouts.push({ ...c, k: kOf(view), label, path, dots });
+    callouts.push({ ...c, k: pOf(view), label, path, dots });
   }
 }
-const anchorAt = (name, f, s) => [D.anchors[name][f * 2] * s, D.anchors[name][f * 2 + 1] * s];
+const anchorAt = (name, f) => [D.anchors[name][f * 2] * rect.w, D.anchors[name][f * 2 + 1] * rect.h];
 
-function drawCallouts(p, f, s) {
-  svg.setAttribute('viewBox', `0 0 ${s} ${s}`);
+function drawCallouts(p, f) {
+  const { w, h } = rect;
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  // Lo que se ve del cuadro (en el celular el cuadro es más ancho que la pantalla).
+  const pad = 14;
+  const vx0 = -rect.x + pad, vx1 = -rect.x + innerWidth - pad;
+  const vy0 = Math.max(-rect.y + 64, pad), vy1 = Math.min(-rect.y + innerHeight, h) - pad;
   for (const c of callouts) {
     const o = clamp(1 - Math.abs(p - c.k) * 5);
     c.label.style.opacity = o;
     c.path.style.opacity = o;
     c.dots.forEach((d) => (d.style.opacity = o));
     if (o <= 0) continue;
-    const pts = c.from.map((n) => anchorAt(n, f, s));
+    const pts = c.from.map((n) => anchorAt(n, f));
     const lw = c.label.offsetWidth, lh = c.label.offsetHeight;
-    // La etiqueta no se sale del cuadro.
-    const lx = clamp(c.to[0] * s, lw / 2 + 2, s - lw / 2 - 2), ly = clamp(c.to[1] * s, lh / 2 + 2, s - lh / 2 - 2);
+    const lx = clamp(c.to[0] * w, vx0 + lw / 2, vx1 - lw / 2), ly = clamp(c.to[1] * h, vy0 + lh / 2, vy1 - lh / 2);
     const leftOfAnchor = lx < pts[0][0];
-    const gap = 8;
+    const gap = 10;
     const ex = leftOfAnchor ? lx + lw / 2 + gap : lx - lw / 2 - gap;
     c.label.style.transform = `translate(${lx - lw / 2}px, ${ly - lh / 2}px)`;
     let d = '';
@@ -163,8 +173,8 @@ function quadMatrix(q, w, h) {
   return `matrix3d(${a / w},${d / w},0,${G / w},${b / h},${e / h},0,${Hh / h},0,0,1,0,${c},${f},0,1)`;
 }
 let playing = null;
-function placeDisplay(f, s) {
-  const q = D.quad.slice(f * 8, f * 8 + 8).map((v) => v * s);
+function placeDisplay(f) {
+  const q = D.quad.slice(f * 8, f * 8 + 8).map((v, i) => v * (i % 2 ? rect.h : rect.w));
   disp.style.transform = quadMatrix(q, 830, 300);
   const vis = D.vis[f];
   disp.style.opacity = vis;
@@ -193,7 +203,7 @@ function act(name) {
   action.play().catch(() => {});
   idle.pause();
   disp.classList.add('acting');
-  box.classList.add('live');
+  stage.classList.add('live');
   $$('[data-act]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.act === name));
   setStatus(CLIPS[name][0][1]);
   dirty = true;
@@ -207,7 +217,7 @@ action.addEventListener('ended', () => {
   playing = null;
   disp.classList.remove('acting');
   $$('[data-act]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
-  setTimeout(() => { if (!playing) { setStatus(READY); box.classList.remove('live'); dirty = true; } }, 1400);
+  setTimeout(() => { if (!playing) { setStatus(READY); stage.classList.remove('live'); dirty = true; } }, 1400);
   idle.play().catch(() => {});
 });
 $$('[data-act]').forEach((b) => b.addEventListener('click', () => act(b.dataset.act)));
@@ -221,74 +231,46 @@ const hotspots = HOTSPOTS.map((h) => {
   $('.box .hots').appendChild(b);
   return { ...h, b };
 });
-function placeHotspots(p, f, s) {
-  const o = Math.max(clamp(1 - Math.abs(p - kOf('panel')) * 5), clamp(1 - Math.abs(p - kOf('display')) * 5));
+function placeHotspots(p, f) {
+  const o = Math.max(clamp(1 - Math.abs(p - pOf('panel')) * 5), clamp(1 - Math.abs(p - pOf('display')) * 5));
   for (const h of hotspots) {
-    const [x, y] = anchorAt(h.anchor, f, s);
+    const [x, y] = anchorAt(h.anchor, f);
     h.b.style.transform = `translate(${x}px, ${y}px)`;
     h.b.style.opacity = o;
     h.b.tabIndex = o > 0.5 ? 0 : -1;
     h.b.style.pointerEvents = o > 0.5 ? 'auto' : 'none';
   }
-  statusEl.style.opacity = Math.max(o, playing ? clamp(1 - Math.abs(p - kOf('display')) * 1.2) : 0);
+  statusEl.style.opacity = Math.max(o, playing ? clamp(1 - Math.abs(p - pOf('display')) * 1.2) : 0);
 }
 
-// ---------- Colores ----------
-let color = 'white';
-let colorAlpha = 0;
-let shownColor = null;
-$$('[data-color]').forEach((b) =>
-  b.addEventListener('click', () => {
-    $$('[data-color]').forEach((x) => x.setAttribute('aria-pressed', x === b));
-    color = b.dataset.color;
-    if (color !== 'white' && !(color in colorImgs)) {
-      const c = color;
-      colorImgs[c] = null;
-      const im = new Image();
-      im.onload = () => { colorImgs[c] = im; dirty = true; };
-      im.src = `/assets/frames/${size}/c-${c}.webp`;
-    }
-    dirty = true;
-  })
-);
-
 // ---------- Dibujo ----------
-function draw(p, f, s) {
-  const px = Math.round(s * Math.min(devicePixelRatio, 2));
-  if (canvas.width !== px) canvas.width = canvas.height = px;
+function draw(f) {
+  const dpr = Math.min(devicePixelRatio, 2, 2600 / rect.w);
+  const pw = Math.round(rect.w * dpr), ph = Math.round(rect.h * dpr);
+  if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
   const im = nearest(f);
-  if (!im) return true;
-  g.drawImage(im, 0, 0, px, px);
+  if (!im) return;
+  g.clearRect(0, 0, pw, ph);
+  g.drawImage(im, 0, 0, pw, ph);
   stage.classList.add('drawn');
-  // Foto del color elegido encima de la vista de colores (con fundido).
-  const want = color !== 'white' && Math.abs(p - kOf('colors')) < 0.35 && colorImgs[color] ? color : null;
-  if (want) shownColor = want;
-  const target = want ? 1 : 0;
-  colorAlpha = lerp(colorAlpha, target, 0.18);
-  if (Math.abs(colorAlpha - target) < 0.01) colorAlpha = target;
-  if (shownColor && colorAlpha > 0) {
-    g.globalAlpha = colorAlpha;
-    g.drawImage(colorImgs[shownColor], 0, 0, px, px);
-    g.globalAlpha = 1;
-  }
-  return colorAlpha !== target;
 }
 
 function update() {
   const p = progress();
   lastP = p;
   const f = clamp(Math.round(p * FPT), 0, D.frames - 1);
-  const s = placeBox(p);
-  const animating = draw(p, f, s);
-  drawCallouts(p, f, s);
-  placeDisplay(f, s);
-  placeHotspots(p, f, s);
-  return animating;
+  placeBox(p);
+  draw(f);
+  drawCallouts(p, f);
+  placeDisplay(f);
+  placeHotspots(p, f);
+  stage.dataset.view = ORDER[Math.round(p)];
 }
 function frame() {
   requestAnimationFrame(frame);
   if (!D || !dirty) return;
-  dirty = update();
+  dirty = false;
+  update();
 }
 
 new IntersectionObserver(([e]) => { stageVisible = e.isIntersecting; dirty = true; }).observe($('.tour'));
@@ -312,6 +294,19 @@ addEventListener('resize', () => (dirty = true));
   }
 })();
 
+// Las secciones aparecen suave al entrar (bloques quietos, como en TE).
+const reveal = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); reveal.unobserve(e.target); } }), { rootMargin: '0px 0px -12% 0px' });
+$$('.reveal').forEach((el) => reveal.observe(el));
+
+// Colores: el botón del recorrido lleva a la tarjeta de ese color.
+$$('button[data-color]').forEach((b) =>
+  b.addEventListener('click', () => {
+    $$('button[data-color]').forEach((x) => x.setAttribute('aria-pressed', x === b));
+    $$('.colorways li').forEach((li) => li.classList.toggle('on', li.dataset.color === b.dataset.color));
+    $('.colorways')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  })
+);
+
 // Video completo: se baja recién al tocar play.
 const full = $('.film video');
 $('.film .play')?.addEventListener('click', (e) => {
@@ -320,3 +315,14 @@ $('.film .play')?.addEventListener('click', (e) => {
   full.controls = true;
   full.play();
 });
+
+// Encabezado: se aclara cuando pasa por encima de un bloque claro.
+const top = $('.top');
+const lights = $$('.colorways, .behind');
+const tone = () => {
+  const y = top.offsetHeight / 2;
+  top.classList.toggle('on-light', lights.some((el) => { const r = el.getBoundingClientRect(); return r.top <= y && r.bottom >= y; }));
+};
+addEventListener('scroll', tone, { passive: true });
+addEventListener('resize', tone);
+tone();

@@ -3,14 +3,13 @@
 // usan las mismas cámaras, así que el JSON sirve para los dos.
 import * as THREE from 'three';
 import { createScene } from '../scene.js';
-import { ORDER, FPT, FRAMES, FOV, cameraAt, frameP, COLORS } from '../views.js';
+import { ORDER, FPT, FRAMES, ASPECT, MACROS, cameraAt, cameraOf, frameP, COLORS } from '../views.js';
 
-const SIZE = +new URLSearchParams(location.search).get('size') || 1400;
+const W = +new URLSearchParams(location.search).get('w') || 1920;
+const H = Math.round(W / ASPECT);
 const canvas = document.querySelector('canvas');
 const S = await createScene(canvas, { screenOff: true, pixelRatio: 1 });
-S.resize(SIZE, SIZE);
-S.camera.fov = FOV;
-S.camera.updateProjectionMatrix();
+S.resize(W, H);
 
 const names = Object.keys(S.anchors);
 const ray = new THREE.Raycaster();
@@ -18,7 +17,10 @@ const v = new THREE.Vector3();
 const r4 = (x) => Math.round(x * 10000) / 10000;
 
 function setCam(p) {
-  const c = cameraAt(p);
+  const c = typeof p === 'object' ? cameraOf(p) : cameraAt(p);
+  S.camera.fov = c.fov;
+  S.camera.aspect = W / H;
+  S.camera.updateProjectionMatrix();
   S.camera.position.set(...c.pos);
   S.camera.lookAt(new THREE.Vector3(...c.target));
   S.camera.updateMatrixWorld();
@@ -60,9 +62,13 @@ async function save(name, ext = 'png', body) {
 }
 
 window.preview = (p) => { setCam(p); S.render(); return meta(); };
+// Una imagen de cada plano, para componer: tools/dev/shots/frames/k-<plano>.png
+window.anchors = () => Object.fromEntries(names.map((n) => [n, S.anchors[n].toArray().map(r4)]));
+window.macros = async () => { for (const [n, v] of Object.entries(MACROS)) { setCam(v); S.render(); await save(n); } return 'ok'; };
+window.keys = async () => { for (let i = 0; i < ORDER.length; i++) { setCam(i); S.render(); await save('k-' + ORDER[i]); } return 'ok'; };
 
 window.renderAll = async ({ images = true } = {}) => {
-  const out = { fpt: FPT, frames: FRAMES, order: ORDER, anchors: {}, quad: [], vis: [] };
+  const out = { fpt: FPT, frames: FRAMES, order: ORDER, aspect: +ASPECT.toFixed(4), anchors: {}, quad: [], vis: [] };
   for (const n of names) out.anchors[n] = [];
   for (let f = 0; f < FRAMES; f++) {
     setCam(frameP(f));

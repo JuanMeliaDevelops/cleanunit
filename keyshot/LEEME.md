@@ -1,79 +1,101 @@
 # Renders de KeyShot para la web
 
-La web recorre **169 cuadros** con el scroll (8 vistas y 24 cuadros de transición entre cada una).
-Hoy usa cuadros provisorios hechos en three.js. Esta guía es para reemplazarlos por renders de KeyShot
-con las **mismas cámaras**. Así las flechas, las teclas que se tocan y el video del display siguen cayendo en su lugar.
+La web recorre **145 cuadros** con el scroll: 7 planos cerrados, con 24 cuadros de transición entre cada uno.
+Son 16:9, de 1920 × 1080, con fondo transparente. La web pone detrás el estudio oscuro y el charco de luz.
+Además hay **6 macros** para la sección de detalles. Las cámaras salen de `src/views.js`. Si cambiás algo ahí, corré `npm run keyshot` y se regenera `cleanunit_frames.py`.
 
-El script es `cleanunit_frames.py`. Tiene adentro la posición exacta de la cámara en cada cuadro.
+Cómo se eligieron la luz y los encuadres: `ESTILO-TE.md`.
 
-## 1. Preparar la escena
+## La luz: estudio propio, no se guarda nada en el .bip
 
-- Abrí `render LAST.bip`. Busca los rótulos (PUSH, MODE, 1·2·3…) en `Descargas/CU-01`; si no están, copiá ahí `Interface/Assets` y `Interface/4x` de la entrega final, o los botones salen lisos.
-- **Display en negro.** Sacale la textura de la interfaz y dejá el vidrio negro brillante. La web le apoya el video encima y lo cambia según la tecla que toques. Si el video queda "quemado" en el render, eso no se puede hacer.
-- **Fondo transparente con sombra.** En *Environment* dejá *Ground shadows* activado. En *Image* (o *Render > Output*) activá *Include alpha (transparency)*. El script también lo pide. Después yo apoyo los cuadros sobre el gris del recorrido (#c9c9c4) y le saco el velo blanco que deja el piso.
-- **Cuerpo blanco.** Los colores se hacen aparte (paso 4).
-- No muevas el modelo: las cámaras están calculadas para donde está ahora.
+`cu-studio.hdr` es la luz de estudio. Lo genera `node tools/studio-hdr.mjs` y tiene:
 
-## 2. Probar las cámaras (unos minutos)
+- un softbox cenital grande adelante (la luz que aprobaste en la prueba);
+- otro alto atrás;
+- paneles grandes a los costados con franjas oscuras entre medio, para que el aluminio tome degradés;
+- dos filos atrás;
+- un charco de luz en el piso, que el frente refleja en los planos bajos.
 
-1. *Window > Scripting Console > Browse…*, elegí `cleanunit_frames.py`.
-2. Arriba del archivo dejá `MODE = "test"` y tocá *Run*.
-3. Se guardan 8 imágenes en `Escritorio/cleanunit_frames/test`.
-4. Comparalas con `keyshot/ref`. Tienen que mostrar el mismo encuadre; lo que cambia es la calidad.
-5. Si la consola dice **"OJO … la cámara quedó en …"**, o un encuadre no coincide, mandame la carpeta `test` y lo ajusto.
+Todo el cuerpo es aluminio, así que su brillo depende de qué refleja. Con un estudio negro sale negro.
+Por eso el estudio es claro y el fondo oscuro lo pone la web.
 
-El script trabaja con una cámara propia, **"CU web"**: tu "Cámara 1" no se toca y al terminar vuelve a quedar activa. Hace falta así porque KeyShot renderiza la cámara *guardada*: si solo movés el visor, todos los renders salen con la cámara anterior.
+Antes de renderizar, el script activa en la escena abierta:
 
-En vez de editar el archivo, podés elegir el modo desde la consola antes de correrlo:
+- este HDR;
+- el motor **GPU**;
+- sombras de contacto en el piso;
+- salida con transparencia.
+
+No guarda nada: tu `render LAST.bip` queda como estaba.
+
+## Calidad
+
+- **GPU, 256 muestras, sin denoise.** El denoise vuelve plástico el aluminio arenado; sin denoise se conserva la textura real. Con la 3070 tarda unos 16 s por cuadro en 1920: unos 40 minutos el recorrido entero.
+- KeyShot toma el ángulo de visión como **horizontal**. El script lo convierte desde el vertical que usa la web (`FOV_AXIS = "h"`).
+
+## Renderizar sin tocar la ventana de KeyShot
+
+KeyShot puede abrir una segunda instancia que corre el script y renderiza sola. Funciona aunque la compu esté bloqueada:
 
 ```
-CU_MODE = "frames"; CU_SAMPLES = 32
+set CU_MODE=frames
+set CU_SAMPLES=256
+set CU_OUT=C:\Users\<vos>\Desktop\cleanunit_frames\v2
+"C:\Program Files\KeyShot11\bin\keyshot.exe" "<ruta>\render LAST.bip" -script "<ruta>\keyshot\cleanunit_frames.py"
+```
+
+Al terminar queda abierta: cerrala sin guardar.
+
+Si los rótulos de la interfaz no están en su lugar, KeyShot abre un cartel y se frena. Los rótulos son estas tres imágenes de `DYP 3/CU-01/Final Entrega/Interface`:
+
+- `ALL INTERFACE.jpg`
+- `Interface!.jpg`
+- `dosis de 0.jpg`
+
+Alcanza con dejar ahí imágenes negras, porque el display tiene que quedar negro.
+
+Modos (`CU_MODE`):
+
+| modo | qué hace |
+|---|---|
+| `keys` | un cuadro por plano, para revisar encuadre y luz (`CU_WIDTH=800`, `CU_SAMPLES=64` para que sea rápido) |
+| `frames` | los 145 cuadros; si se corta, sigue desde el último |
+| `macros` | las 6 fotos de detalle |
+| `colors` | las 4 fotos de las tarjetas de color: pinta el cuerpo de cada color (metal de color con el hex de `src/views.js`) y al terminar lo deja en aluminio |
+| `cameras` | crea cámaras guardadas `cu_*` para mirarlas en el visor |
+
+También se puede correr desde la consola de la ventana abierta:
+
+```
+CU_MODE = "keys"
 exec(open(r"<ruta>\cleanunit_frames.py", encoding="utf-8").read())
 ```
 
-Con `MODE = "cameras"` el script crea además 8 cámaras guardadas (`cu_hero`, `cu_back`, …) para mirarlas en el visor.
-
-## 3. Renderizar el recorrido
-
-1. `MODE = "frames"` y *Run*. Si querés fijar la calidad, poné por ejemplo `SAMPLES = 128`; si no, usa la de la escena.
-2. Salen `f000.png` … `f168.png`, de 1400 × 1400, en `Escritorio/cleanunit_frames`.
-3. Si se corta o cerrás KeyShot, volvé a correrlo: sigue desde el último cuadro.
-
-Con 32 muestras y denoise sale limpio y tarda unos 27 s por cuadro: cerca de 75 minutos en total.
-
-## 4. Una foto por color
-
-1. Poné el material del cuerpo en cada color. El cuerpo es "Aluminum Rough #3" (metal *Medido · Aluminio*). En *Material*, pasá *Tipo de Metal* a **Color** y cargá el Hex: carbon black `#3b3b3c`, midnight blue `#1f3b5c`, silver purple `#3a2541`. Para white volvé a *Medido*. Cambiarlo por script no sirve: KeyShot no toma el valor.
-2. Cambiá `MODE = "color"` y `COLOR = "carbon-black"` (después `midnight-blue`, `silver-purple` y `white`) y corré.
-3. Salen `c-<color>.png` en la misma carpeta.
-
-Se usan en el paso de colores del recorrido y en la fila "FOUR COLORS".
-
-## 5. Pasarlo a la web
-
-Avisame cuando estén. Yo corro:
+## Pasarlo a la web
 
 ```
-node tools/frames.mjs "C:/Users/<vos>/Desktop/cleanunit_frames"
+node tools/frames.mjs "C:/Users/<vos>/Desktop/cleanunit_frames/v2"
+node tools/frames.mjs --stills "C:/Users/<vos>/Desktop/cleanunit_frames/v2/macros" assets/img
 ```
 
-Eso los pasa a webp livianos (1400 px para compu, 800 px para celular) y quedan en `assets/frames`.
+- El primero los pasa a webp con transparencia (1600 px para compu, 960 px para celular), en `assets/frames`.
+- El segundo hace lo mismo con las fotos sueltas.
+- Las fotos de color van recortadas al cuadrado central, de 960 px: `assets/img/color-<color>-960.webp`.
+- Los datos de cada cuadro (flechas, teclas, display) salen de `tools/dev/frames.html` → `renderAll({ images: false })`, que guarda `frames.json`.
 
 ## El film del producto (animación en KeyShot)
 
-Es para la sección "SEE IT IN ACTION": el producto funcionando. Lo podés armar con el *Animation wizard* de KeyShot. Para la pantalla, usá los clips de `assets/video/clips` como textura de video del display.
+Es para la sección "see it in action": el producto funcionando. Se arma con el *Animation wizard*. Para la pantalla, usá los clips de `assets/video/clips` como textura de video del display.
 
-Guion sugerido, unos 30 s en 1920 × 1080 a 24 fps:
+Guion sugerido: unos 30 s, 1920 × 1080, 24 fps, con la misma luz `cu-studio.hdr`.
 
-| # | Toma | Animación en KeyShot | Display | Duración |
-|---|------|----------------------|---------|----------|
-| 1 | Producto apagado, de frente (cámara `cu_hero`) | — | negro | 2 s |
-| 2 | Se prende | — | `power.mp4` (logo y arranque) | 4 s |
-| 3 | Giro lento 3/4 | Turntable o Camera orbit | reposo | 5 s |
-| 4 | Primer plano de la perilla (`cu_panel`) | Rotation de la perilla, unos 120° | `dose.mp4` | 4 s |
+| # | Toma | Animación | Display | Duración |
+|---|------|-----------|---------|----------|
+| 1 | Plano de entrada, apagado | — | negro | 2 s |
+| 2 | Se prende | — | `power.mp4` | 4 s |
+| 3 | Giro lento al perfil | Camera orbit | reposo | 5 s |
+| 4 | Macro de la perilla | Rotation de la perilla, unos 120° | `dose.mp4` | 4 s |
 | 5 | Tecla 2 | Translation −1 mm y vuelta | `gel.mp4` | 3 s |
-| 6 | PUSH y corte al pico desde abajo (`cu_under`) | Translation de PUSH | `push.mp4` (moo!) | 5 s |
-| 7 | Atrás: la rueda gira y sale una cápsula (`cu_back`) | Rotation de la rueda + Translation de la cápsula | `empty.mp4` | 5 s |
-| 8 | Cierre con los 4 colores | Model sets o cambio de material entre cortes | reposo | 3 s |
-
-Si lo renderizás como secuencia de imágenes, yo lo edito y lo comprimo para la web.
+| 6 | PUSH y corte al pico desde abajo | Translation de PUSH | `push.mp4` (moo!) | 5 s |
+| 7 | Atrás: gira la rueda y sale una cápsula | Rotation + Translation | `empty.mp4` | 5 s |
+| 8 | Cierre: producto entero, chico, en el charco de luz | — | reposo | 3 s |

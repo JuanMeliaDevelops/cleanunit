@@ -1,16 +1,17 @@
-// Genera keyshot/cleanunit_frames.py (cámaras exactas de cada cuadro del recorrido, en milímetros de KeyShot)
-// y keyshot/ref/ (cómo tiene que verse cada vista). Correr después de tocar src/views.js:  npm run keyshot
+// Genera keyshot/cleanunit_frames.py: cámaras exactas de cada cuadro del recorrido y de las macros, en milímetros de KeyShot.
+// Correr después de tocar src/views.js:  npm run keyshot
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { VIEWS, ORDER, FPT, FRAMES, FOV, cameraAt, frameP, toKeyShot, COLORS } from '../src/views.js';
+import { VIEWS, ORDER, FPT, FRAMES, ASPECT, MACROS, CARD, cameraAt, cameraOf, frameP, toKeyShot, COLORS } from '../src/views.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'keyshot');
-fs.mkdirSync(path.join(OUT, 'ref'), { recursive: true });
 
-const cam = (p) => { const c = cameraAt(p); return [...toKeyShot(c.pos), ...toKeyShot(c.target)]; };
+const cam = (p) => { const c = cameraAt(p); return [...toKeyShot(c.pos), ...toKeyShot(c.target), +c.fov.toFixed(3)]; };
 const views = ORDER.map((n, i) => `    "${n}": ${JSON.stringify(cam(i))},`).join('\n');
+const card = (() => { const c = cameraOf(CARD); return JSON.stringify([...toKeyShot(c.pos), ...toKeyShot(c.target), c.fov]); })();
+const macros = Object.entries(MACROS).map(([n, v]) => { const c = cameraOf(v); return `    "${n}": ${JSON.stringify([...toKeyShot(c.pos), ...toKeyShot(c.target), c.fov])},`; }).join('\n');
 const frames = [...Array(FRAMES).keys()].map((f) => `    ${JSON.stringify(cam(frameP(f)))},`).join('\n');
 
 const py = `# -*- coding: utf-8 -*-
@@ -20,26 +21,42 @@ const py = `# -*- coding: utf-8 -*-
 # Cómo usarlo (KeyShot 11):
 #   1. Abrí "render LAST.bip". Dejá el display en negro (sin la textura de la interfaz): la web le pone el video encima.
 #   2. Window > Scripting Console > Browse... elegí este archivo.
-#   3. Cambiá MODE acá abajo, guardá, y tocá Run.
+#   3. Cambiá MODE acá abajo, guardá, y tocá Run. (O sin abrir la ventana: ver keyshot/LEEME.md.)
 #
-#   MODE = "cameras"  crea 8 cámaras guardadas (cu_hero, cu_touch, ...) para mirar cada vista.
-#   MODE = "test"     renderiza las 8 vistas rápido en <OUT>/test para chequear contra keyshot/ref.
+#   MODE = "cameras"  crea cámaras guardadas (cu_hero, cu_side, ...) para mirar cada vista.
+#   MODE = "test"     renderiza las ${ORDER.length} vistas rápido en <OUT>/test.
+#   MODE = "keys"     renderiza las ${ORDER.length} vistas en <OUT>/keys con la luz y calidad finales.
+#   MODE = "macros"   renderiza las ${Object.keys(MACROS).length} fotos de detalle en <OUT>/macros.
 #   MODE = "frames"   renderiza los ${FRAMES} cuadros del recorrido (f000.png ... f${String(FRAMES - 1).padStart(3, '0')}.png).
 #                     Si se corta, volvé a correrlo: sigue desde donde quedó.
-#   MODE = "color"    renderiza la vista de colores con el color que tenga el cuerpo ahora, como c-<COLOR>.png.
+#   MODE = "colors"   pinta el cuerpo de cada color y renderiza las fotos de las tarjetas (<OUT>/colors/c-<color>.png).
+#                     No guarda nada: al terminar el cuerpo vuelve a aluminio.
+#   MODE = "color"    una sola foto de tarjeta, con el color de COLOR.
 
 MODE = "test"
 COLOR = "carbon-black"      # para MODE = "color": ${COLORS.map((c) => c.slug).join(', ')}
 SAMPLES = 0                 # 0 = usa la calidad de la escena; por ejemplo 128 para cuadros finales
 TEST_SAMPLES = 24           # calidad de las pruebas
-SIZE = 1400                 # cuadrado, en píxeles
-FOV = ${FOV.toFixed(1)}                  # grados (cuadrado: igual en horizontal y vertical)
+WIDTH = 1920                # píxeles; el alto sale de la proporción ${ASPECT.toFixed(4)} (16:9)
+TEST_WIDTH = 960            # ancho de las pruebas
+ASPECT = ${ASPECT}
+FOV_AXIS = "h"              # KeyShot toma el ángulo como horizontal (probado); el JSON guarda el vertical
 
 import lux, os, math
 
+
+# Opciones desde la consola (CU_MODE = "frames" antes del exec) o desde variables de entorno
+# (set CU_MODE=frames y después keyshot.exe "render LAST.bip" -script cleanunit_frames.py).
+def opt(name, value, cast=str):
+    if name in globals():
+        return globals()[name]
+    if name in os.environ:
+        return cast(os.environ[name])
+    return value
+
 OUT = os.path.join(os.path.expanduser("~"), "Desktop", "cleanunit_frames")
 
-# [posición x, y, z, punto al que mira x, y, z] en milímetros, eje Y para arriba.
+# [posición x, y, z, punto al que mira x, y, z, ángulo vertical en grados] en milímetros, eje Y para arriba.
 VIEWS = {
 ${views}
 }
@@ -47,6 +64,13 @@ ${views}
 FRAMES = [
 ${frames}
 ]
+
+# Planos macro (sección de detalles)
+CARD = ${card}
+
+MACROS = {
+${macros}
+}
 
 
 CAM = "CU web"   # cámara propia: tus cámaras (Cámara 1) no se tocan
@@ -62,14 +86,17 @@ def use_cam():
 
 def apply(c):
     use_cam()
-    p, t = c[:3], c[3:]
+    p, t = c[:3], c[3:6]
     d = [t[i] - p[i] for i in range(3)]
     n = math.sqrt(sum(x * x for x in d))
     d = [x / n for x in d]
     lux.setCameraPosition(tuple(p))
     lux.setCameraDirection(tuple(d))
     lux.setCameraUp((0.0, 1.0, 0.0))
-    lux.setCameraFieldOfView(FOV)
+    fov = c[6]
+    if FOV_AXIS == "h":
+        fov = math.degrees(2 * math.atan(math.tan(math.radians(fov) / 2) * ASPECT))
+    lux.setCameraFieldOfView(fov)
     # KeyShot renderiza la cámara guardada: sin esto vuelve a la anterior.
     lux.saveCamera()
 
@@ -97,14 +124,69 @@ def options(samples):
     return o
 
 
-def render(path, samples):
+def render(path, samples, width=None):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    lux.renderImage(path, SIZE, SIZE, options(samples))
+    w = width or WIDTH
+    lux.renderImage(path, w, int(round(w / ASPECT)), options(samples))
 
 
-MODE = globals().get("CU_MODE", MODE)    # desde la consola: CU_MODE = "frames" antes de correrlo
-COLOR = globals().get("CU_COLOR", COLOR)
-SAMPLES = globals().get("CU_SAMPLES", SAMPLES)
+STUDIO = ${JSON.stringify(path.join(OUT, 'cu-studio.hdr'))}
+STUDIO = opt("CU_STUDIO", STUDIO)   # luz de estudio tipo TE (tools/studio-hdr.mjs); None = deja la luz de la escena
+DENOISE = opt("CU_DENOISE", False, lambda v: v not in ("0", "false", "False", ""))
+
+
+def studio():
+    """Motor GPU + luz de estudio oscura + sombra de contacto. No guarda nada en el .bip."""
+    try:
+        lux.setRenderEngine(lux.RENDER_ENGINE_PRODUCT_GPU)
+    except Exception as e:
+        print("Aviso: sin GPU (%s)" % e)
+    if not STUDIO or not os.path.exists(STUDIO):
+        print("Aviso: no encuentro la luz de estudio %r; uso la de la escena" % STUDIO)
+        return
+    env = lux.getActiveEnvironment()
+    env.setLightingEnvironment(STUDIO)
+    env.setBrightness(1.0)
+    env.setRotation(0.0)
+    env.setBackgroundColor((0.0, 0.0, 0.0))
+    env.setGroundShadows(True)
+    env.setOcclusionGroundShadows(True)
+    env.setGroundReflections(False)
+    try:
+        lux.getActiveImageStyle().setDenoise(DENOISE)
+    except Exception as e:
+        print("Aviso: denoise (%s)" % e)
+
+
+MODE = opt("CU_MODE", MODE)
+OUT = opt("CU_OUT", OUT)                # otra carpeta (por ejemplo para el animatic)
+WIDTH = opt("CU_WIDTH", WIDTH, int)
+FOV_AXIS = opt("CU_FOV_AXIS", FOV_AXIS)
+COLOR = opt("CU_COLOR", COLOR)
+
+# Colores del cuerpo (src/views.js). El aluminio es el metal medido de la escena; el resto, metal de color.
+BODY = "Aluminum Rough #3"
+BODY_COLORS = ${JSON.stringify(Object.fromEntries(COLORS.map((c) => [c.slug, c.slug === 'white' ? null : c.hex]))).replace(/null/g, 'None')}
+
+
+def body_color(hexcode):
+    """Pinta el cuerpo. KeyShot pide el color con 4 canales, y el cambio se ve recién al volver a aplicar el material."""
+    global BODY_PARTS
+    if "BODY_PARTS" not in globals():
+        BODY_PARTS = [n.getID() for n in lux.getSceneTree().find(mat=BODY)]
+    metal = [n for n in lux.getMaterialGraph(BODY).getNodes() if n.getType()["name"] == "lux_metal"][0]
+    if hexcode:
+        metal.getParameter("metal_type").setValue(0)   # color
+        metal.getParameter("color").setValue(tuple(int(hexcode[i:i + 2], 16) / 255.0 for i in (1, 3, 5)) + (1.0,))
+    else:
+        metal.getParameter("metal_type").setValue(1)   # medido (aluminio)
+    for n in lux.getSceneTree().find(mat=BODY):
+        if n.getID() in BODY_PARTS:
+            n.setMaterial(BODY)
+SAMPLES = opt("CU_SAMPLES", SAMPLES, int)
+
+if MODE in ("test", "frames", "color", "colors", "keys", "macros"):
+    studio()
 
 if MODE == "cameras":
     for name, c in VIEWS.items():
@@ -112,15 +194,28 @@ if MODE == "cameras":
         lux.newCamera(cam)
         apply(c)
         check(c, cam)
-    print("Listo: cámaras cu_*. Mirá cada una y compará con keyshot/ref.")
+    print("Listo: cámaras cu_*. Mirá cada una en el visor.")
 
 elif MODE == "test":
     for name, c in VIEWS.items():
         apply(c)
         check(c, name)
-        render(os.path.join(OUT, "test", name + ".png"), TEST_SAMPLES)
+        render(os.path.join(OUT, "test", name + ".png"), TEST_SAMPLES, TEST_WIDTH)
         print("prueba", name)
     print("Listo: " + os.path.join(OUT, "test"))
+
+elif MODE == "keys":
+    # Un cuadro por plano, en el ancho final: para revisar encuadre y luz antes del render largo.
+    for name, c in VIEWS.items():
+        apply(c)
+        render(os.path.join(OUT, "keys", name + ".png"), SAMPLES)
+        print("plano", name)
+
+elif MODE == "macros":
+    for name, c in MACROS.items():
+        apply(c)
+        render(os.path.join(OUT, "macros", name + ".png"), SAMPLES)
+        print("macro", name)
 
 elif MODE == "frames":
     for i, c in enumerate(FRAMES):
@@ -133,22 +228,20 @@ elif MODE == "frames":
         print("cuadro %d/%d" % (i + 1, len(FRAMES)))
     print("Listo: " + OUT)
 
-elif MODE == "color":
-    apply(VIEWS["colors"])
-    render(os.path.join(OUT, "c-%s.png" % COLOR), SAMPLES)
-    print("Listo: c-%s.png" % COLOR)
+elif MODE in ("color", "colors"):
+    for slug in (BODY_COLORS if MODE == "colors" else [COLOR]):
+        body_color(BODY_COLORS[slug])
+        apply(CARD)
+        render(os.path.join(OUT, "colors", "c-%s.png" % slug), SAMPLES)
+        print("color", slug)
+    body_color(None)
 
 else:
-    print("MODE tiene que ser cameras, test, frames o color")
+    print("MODE tiene que ser cameras, test, keys, macros, frames, colors o color")
 
 if START and START != CAM and MODE != "cameras":
     lux.setCamera(START)
 `;
 fs.writeFileSync(path.join(OUT, 'cleanunit_frames.py'), py);
 
-// Referencias: cómo tiene que quedar cada vista (cuadros provisorios de three.js).
-ORDER.forEach((n, i) => {
-  const src = path.join(ROOT, 'assets/frames/800', `f${String(i * FPT).padStart(3, '0')}.webp`);
-  if (fs.existsSync(src)) fs.copyFileSync(src, path.join(OUT, 'ref', `${n}.webp`));
-});
-console.log(`keyshot/cleanunit_frames.py: ${ORDER.length} vistas, ${FRAMES} cuadros · referencias en keyshot/ref`);
+console.log(`keyshot/cleanunit_frames.py: ${ORDER.length} vistas, ${FRAMES} cuadros, ${Object.keys(MACROS).length} macros`);
