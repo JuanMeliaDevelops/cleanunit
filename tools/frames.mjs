@@ -1,7 +1,8 @@
 // Pasa los cuadros del recorrido (f000.png … y c-<color>.png) a webp livianos para la web.
 // Sirve igual para los provisorios de three.js y para los que salen de KeyShot:
 //   node tools/frames.mjs "C:/Users/.../Desktop/cleanunit_frames"
-// Si los PNG tienen transparencia, se apoyan sobre el gris de la página (#f4f4f2).
+// Si los PNG tienen transparencia, se apoyan sobre el gris del escenario (--stage en css/style.css, #c9c9c4).
+// Para otro fondo: FRAMES_BG=0xRRGGBB node tools/frames.mjs <carpeta>
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
@@ -11,8 +12,12 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.resolve(process.argv[2] || path.join(ROOT, 'tools/dev/shots/frames'));
 const OUT = path.join(ROOT, 'assets/frames');
 const SIZES = [1400, 800];
-const BG = '0xF4F4F2';
+const BG = process.env.FRAMES_BG || '0xC9C9C4';
 const QUALITY = 74;
+// KeyShot deja un velo blanco de ~10 % de opacidad en todo el cuadro (el piso). Sobre el gris se ve como un
+// rectángulo claro: se recorta lo que está por debajo de VEIL y se suaviza el resto del borde.
+const VEIL = Number(process.env.FRAMES_VEIL ?? 34);
+const alpha = VEIL > 0 ? `,lutrgb=a='255*pow(max(val-${VEIL}\\,0)/${255 - VEIL}\\,1.6)'` : '';
 
 const files = fs.readdirSync(SRC);
 const ext = ['png', 'tif', 'tiff', 'jpg', 'jpeg'].find((e) => files.includes('f000.' + e));
@@ -21,7 +26,7 @@ const count = files.filter((f) => /^f\d{3}\./.test(f) && f.endsWith('.' + ext)).
 
 const filter = (n) => {
   const big = SIZES[0];
-  return `[0:v]scale=${big}:${big}:flags=lanczos,format=rgba[f];color=c=${BG}:s=${big}x${big}:r=25[bg];` +
+  return `[0:v]scale=${big}:${big}:flags=lanczos,format=rgba${alpha}[f];color=c=${BG}:s=${big}x${big}:r=25[bg];` +
     `[bg][f]overlay=shortest=1:format=auto,format=rgb24,split=${n}` + SIZES.map((_, i) => `[s${i}]`).join('') + ';' +
     SIZES.map((s, i) => `[s${i}]scale=${s}:${s}:flags=lanczos[o${i}]`).join(';');
 };

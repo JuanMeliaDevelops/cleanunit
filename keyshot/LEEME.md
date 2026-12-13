@@ -10,7 +10,7 @@ El script es `cleanunit_frames.py`. Tiene adentro la posición exacta de la cám
 
 - Abrí `render LAST.bip`. Busca los rótulos (PUSH, MODE, 1·2·3…) en `Descargas/CU-01`; si no están, copiá ahí `Interface/Assets` y `Interface/4x` de la entrega final, o los botones salen lisos.
 - **Display en negro.** Sacale la textura de la interfaz y dejá el vidrio negro brillante. La web le apoya el video encima y lo cambia según la tecla que toques. Si el video queda "quemado" en el render, eso no se puede hacer.
-- **Fondo transparente con sombra.** En *Environment* dejá *Ground shadows* activado. En *Image* (o *Render > Output*) activá *Include alpha (transparency)*. El script también lo pide. Después yo apoyo los cuadros sobre el gris exacto de la página.
+- **Fondo transparente con sombra.** En *Environment* dejá *Ground shadows* activado. En *Image* (o *Render > Output*) activá *Include alpha (transparency)*. El script también lo pide. Después yo apoyo los cuadros sobre el gris del recorrido (#c9c9c4) y le saco el velo blanco que deja el piso.
 - **Cuerpo blanco.** Los colores se hacen aparte (paso 4).
 - No muevas el modelo: las cámaras están calculadas para donde está ahora.
 
