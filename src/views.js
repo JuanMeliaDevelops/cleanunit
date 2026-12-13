@@ -10,16 +10,16 @@ export const FPT = 24; // cuadros por transición entre dos planos
 // Planos del recorrido, cerca del producto y como en una película (ver keyshot/ESTILO-TE.md).
 // az = giro alrededor del producto (0 = frente, 90 = lado de la rueda, 180 = atrás), el = altura (grados),
 // d = distancia (m), t = punto al que mira (relativo al centro), fov = ángulo vertical (grados).
-// En la web: fx = dónde está el producto en el cuadro (0..1, para centrarlo en el celular),
+// En la web: fx = centro del producto en el cuadro (0..1, medido sobre los cuadros; centra el producto en el celular),
 // pool = charco de luz detrás del producto [x, y, radio] en fracciones del cuadro.
 export const VIEWS = {
-  hero:    { az: -28, el: 9,   d: 0.6,  t: [0.068, 0.122, -0.01], fov: 34, fx: 0.37, pool: [0.37, 0.84, 0.42] },
-  side:    { az: 94,  el: 5,   d: 0.56, t: [0, 0.122, 0.03],      fov: 30, fx: 0.58, pool: [0.6, 0.8, 0.36] },
-  back:    { az: 210, el: 28,  d: 0.46, t: [-0.05, 0.13, 0.016],  fov: 30, fx: 0.38, pool: [0.38, 0.74, 0.4] },
-  under:   { az: 24,  el: -14, d: 0.27, t: [0, 0.13, 0.03],       fov: 34, fx: 0.52, pool: [0.52, 0.5, 0.5] },
-  panel:   { az: 18,  el: 40,  d: 0.33, t: [0.062, 0.185, 0.018], fov: 28, fx: 0.32, pool: [0.32, 0.52, 0.5] },
-  display: { az: 0,   el: 70,  d: 0.33, t: [-0.03, 0.205, 0.006], fov: 30, fx: 0.57, pool: [0.57, 0.5, 0.46] },
-  colors:  { az: -30, el: 14,  d: 0.95, t: [0, 0.11, 0],          fov: 24, fx: 0.48, pool: [0.48, 0.7, 0.3] },
+  hero:    { az: -28, el: 9,   d: 0.6,  t: [0.068, 0.122, -0.01], fov: 34, fx: 0.4, pool: [0.37, 0.84, 0.42] },
+  side:    { az: 94,  el: 5,   d: 0.56, t: [0, 0.122, 0.03],      fov: 30, fx: 0.556, pool: [0.6, 0.8, 0.36] },
+  back:    { az: 210, el: 28,  d: 0.46, t: [-0.05, 0.13, 0.016],  fov: 30, fx: 0.377, pool: [0.38, 0.74, 0.4] },
+  under:   { az: 24,  el: -14, d: 0.27, t: [0, 0.13, 0.03],       fov: 34, fx: 0.511, pool: [0.52, 0.5, 0.5] },
+  panel:   { az: 18,  el: 40,  d: 0.33, t: [0.062, 0.185, 0.018], fov: 28, fx: 0.305, pool: [0.32, 0.52, 0.5] },
+  display: { az: 0,   el: 70,  d: 0.33, t: [-0.03, 0.205, 0.006], fov: 30, fx: 0.584, pool: [0.57, 0.5, 0.46] },
+  colors:  { az: -30, el: 14,  d: 0.95, t: [0, 0.11, 0],          fov: 24, fx: 0.492, pool: [0.48, 0.7, 0.3] },
 };
 export const ORDER = Object.keys(VIEWS);
 

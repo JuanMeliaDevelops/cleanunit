@@ -355,7 +355,9 @@ p { margin: 0; }
   .step[data-side='right'] { align-items: flex-start; }
   .step > *, .step[data-side='right'] > * { width: auto; max-width: none; }
   .step:not(.step--hero) > :first-child { margin-top: auto; }
+  /* Fondo degradado detrás de cada texto (también el título): se lee aunque pase por encima del producto. */
   .step:not(.step--hero) { background: linear-gradient(to top, var(--bg) 0, rgba(11,11,12,.94) 30%, transparent 48%); }
+  .step--hero { background: linear-gradient(to top, var(--bg) 0, rgba(11,11,12,.9) 22%, transparent 38%); }
   .step h2 { font-size: 34px; }
   .step--hero { min-height: 100vh; min-height: 100svh; align-items: flex-start !important; padding-bottom: 9vh !important; }
   /* El cuadro termina en un fundido, no en un corte. */
@@ -387,7 +389,10 @@ p { margin: 0; }
   .lineup .name::before { width: 6px; height: 6px; }
   .lightbox img { max-width: 100vw; max-height: calc(100dvh - 160px); }
   .lightbox .cap { left: 16px; right: 120px; bottom: 26px; font-size: 13px; }
-  .music { right: 14px; bottom: 84px; width: 46px; height: 46px; }
+  /* En el celular la música va arriba, en la barra, para no tapar el texto. */
+  .music { right: 12px; top: 7px; bottom: auto; width: 38px; height: 38px; }
+  .music .note { width: 19px; height: 19px; stroke-width: 2.2; }
+  .top .by { margin-right: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
