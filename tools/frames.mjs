@@ -16,6 +16,17 @@ const SIZES = [1600, 960]; // ancho; 16:9
 const WEBP = { quality: 80, alphaQuality: 70, effort: 6 };
 const kbOf = (dir) => Math.round(fs.readdirSync(dir).reduce((t, f) => t + fs.statSync(path.join(dir, f)).size, 0) / 1024);
 const save = (src, width, dest) => sharp(src).resize(width).webp(WEBP).toFile(dest);
+// Nueva versión en frames.json (v): la web la agrega a cada cuadro, foto y clip para no usar copias viejas guardadas.
+function bump() {
+  const f = path.join(OUT, 'frames.json');
+  if (!fs.existsSync(f)) return;
+  const j = JSON.parse(fs.readFileSync(f, 'utf8'));
+  j.v = Date.now().toString(36);
+  fs.writeFileSync(f, JSON.stringify(j));
+  console.log('versión de los cuadros: ' + j.v);
+}
+
+if (process.argv[2] === '--bump') { bump(); process.exit(0); } // solo una versión nueva (por ejemplo, después de cambiar un clip)
 
 if (process.argv[2] === '--stills') {
   // Cada PNG → <nombre>.webp (1600), <nombre>-960.webp y <nombre>-full.webp (ancho original, para verla en grande).
@@ -43,6 +54,22 @@ if (process.argv[2] === '--eject') {
   }
   await Promise.all(files.map((f) => Promise.all(SIZES.map((s) => save(path.join(src, f), s, path.join(ROOT, 'assets/frames/eject', String(s), f.replace('.png', '.webp')))))));
   console.log(`${files.length} cuadros de la rueda y las cápsulas → assets/frames/eject`);
+  bump();
+  process.exit(0);
+}
+
+if (process.argv[2] === '--rest') {
+  // Rueda quieta en II y III en 4K (MODE = "eject" con CU_EJECT_TURN_ONLY=1, CU_KNOB_STEP=1, CU_WIDTH=3840):
+  // <vista>-c2-01 = II y <vista>-c3-02 = III → assets/frames/still/<vista>-w2.webp y -w3.webp.
+  const src = path.resolve(process.argv[3]);
+  const dest = path.join(OUT, 'still');
+  for (const v of ['side', 'back']) for (const [from, to] of [['c2-01', 'w2'], ['c3-02', 'w3']]) {
+    const file = path.join(src, `${v}-${from}.png`);
+    if (!fs.existsSync(file)) continue;
+    await sharp(file).resize(2880).webp({ quality: 86, alphaQuality: 75, effort: 6 }).toFile(path.join(dest, `${v}-${to}.webp`));
+    console.log(`${v}-${to}`);
+  }
+  bump();
   process.exit(0);
 }
 
@@ -56,6 +83,7 @@ if (process.argv[2] === '--keys') {
     await sharp(path.join(src, f)).resize(2880).webp({ quality: 86, alphaQuality: 75, effort: 6 }).toFile(path.join(dest, f.replace('.png', '.webp')));
   }
   console.log(`still: ${kbOf(dest)} KB`);
+  bump();
   process.exit(0);
 }
 
@@ -77,5 +105,6 @@ for (let i = 0; i < files.length; i += 8) {
 // Posiciones de las piezas en cada cuadro (las genera tools/dev/frames.html con las mismas cámaras).
 const json = path.join(ROOT, 'tools/dev/shots/frames/frames.json');
 if (fs.existsSync(json)) fs.copyFileSync(json, path.join(OUT, 'frames.json'));
+bump();
 
 console.log(`${files.length} cuadros → assets/frames/` + SIZES.map((s) => `${s}: ${kbOf(path.join(OUT, String(s)))} KB`).join(' · '));

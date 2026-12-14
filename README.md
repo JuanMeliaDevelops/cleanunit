@@ -10,7 +10,7 @@ Va en `cleanunit.bymeliadesign.com`.
 
 ## Cómo funciona
 
-El recorrido no es 3D en vivo. Son 337 cuadros de KeyShot, de 1920 × 1080 con fondo transparente: 8 planos con 48 cuadros de transición entre cada uno, que el scroll va pasando. Entre dos cuadros la web los funde y sigue al scroll con una inercia corta, así el giro es continuo también en el celular.
+El recorrido no es 3D en vivo. Son 433 cuadros de KeyShot, de 1920 × 1080 con fondo transparente: 8 planos con 48 cuadros de transición entre cada uno (144 en el primero, que tiene la parada 01 en el medio y gira mucho), que el scroll va pasando. Entre dos cuadros la web los funde y sigue al scroll con una inercia corta, así el giro es continuo también en el celular.
 
 - La web pone detrás el fondo oscuro y un charco de luz que sigue al producto.
 - Las flechas, las teclas que se tocan y el video del display se ubican con `assets/frames/frames.json`, que guarda dónde cae cada pieza en cada cuadro.
@@ -28,7 +28,8 @@ Archivos:
 - `tools/dev/frames.html` + `src/dev/frames.js`: réplica en three.js para probar planos y generar `frames.json`.
 - `tools/frames.mjs`: pasa los PNG de KeyShot a webp de 1600 y 960 px, y los planos 4K de reposo a 2880 px.
 - `SHIFT` en `src/views.js`: en compu corre el cuadro de costado en algunos puntos del recorrido, para que el producto quede del lado libre del texto (01, controles y display).
-- Rueda y cápsulas: `CU_MODE="eject"` gira la rueda del costado hasta I, II o III (D sobre D), la aprieta y, desde la vista de atrás, sube la cápsula. Sale `<vista>-c<n>-NN.png` para `side` (02) y `back` (03). `node tools/frames.mjs --eject <carpeta>/eject` los pasa a `assets/frames/eject`; la web los reproduce ida y vuelta al tocar eject.
+- Rueda y cápsulas: `CU_MODE="eject"` gira la rueda del costado hasta I, II o III, la aprieta y, desde la vista de atrás, sube la cápsula. Sale `<vista>-c<n>-NN.png` para `side` (02) y `back` (03). `node tools/frames.mjs --eject <carpeta>/eject` los pasa a `assets/frames/eject`. En la web, elegir un gel gira la rueda hasta su número (select) y eject la aprieta, sube la cápsula y la vuelve a bajar (press, swap). Las fotos 4K de la rueda quieta en II y III salen con `CU_EJECT_TURN_ONLY=1`, `CU_KNOB_STEP=1` y 4K, y quedan en `still/<vista>-w<n>.webp`.
+- Versión de los archivos: `tools/frames.mjs` pone `v` en `frames.json` y la web la suma a cada cuadro, foto y clip; `npm run build` le pone huella a `style.css` y `app.js` en `index.html` (`tools/stamp.mjs`). Así nadie ve copias viejas guardadas. Después de cambiar un clip: `node tools/frames.mjs --bump`.
 - `tools/te-logo.mjs <imagen> assets/img/te-logo.webp`: el logo de TE para el crédito del pie (claro sobre transparente, 96 px de alto).
 - `tools/dimensions.mjs <original> assets/img/dimensions.webp`: los planos de medidas como líneas claras sobre transparente (se ven sobre el fondo de la página sin recuadro).
 - `tools/lineup.mjs`: recorta las fotos de color con el mismo recuadro para la sección de colores (la web muestra carbon black, midnight blue y silver purple).

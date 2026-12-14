@@ -15,7 +15,7 @@ export const FPT = 48; // cuadros por transición entre dos planos
 export const VIEWS = {
   hero:    { az: -28, el: 9,   d: 0.6,  t: [0.068, 0.122, -0.01], fov: 34, fx: 0.4, pool: [0.37, 0.84, 0.42] },
   side:    { az: 104, el: 10,  d: 0.19, t: [0.06, 0.185, 0.005],   fov: 30, fx: 0.62, pool: [0.62, 0.5, 0.45] },
-  back:    { az: 146, el: 22,  d: 0.56, t: [0.02, 0.15, -0.02],   fov: 30, fx: 0.6, pool: [0.6, 0.74, 0.4] },
+  back:    { az: 146, el: 22,  d: 0.56, t: [0.02, 0.15, -0.02],   fov: 30, fx: 0.6, mfx: 0.55, pool: [0.6, 0.74, 0.4] },
   rear:    { az: 204, el: 16,  d: 0.15, t: [-0.025, 0.016, -0.058], fov: 30, fx: 0.64, pool: [0.64, 0.62, 0.45] },
   under:   { az: 24,  el: -14, d: 0.27, t: [0, 0.13, 0.03],       fov: 34, fx: 0.511, pool: [0.52, 0.5, 0.5] },
   panel:   { az: 18,  el: 40,  d: 0.33, t: [0.062, 0.185, 0.018], fov: 28, fx: 0.305, mfx: 0.27, pool: [0.32, 0.52, 0.5] },
@@ -43,7 +43,17 @@ export const MACROS = {
   'm-mat':      { az: 34,  el: 22, d: 0.17, t: [0.035, 0.03, 0.03], fov: 30 },
   'm-rear':     { az: 204, el: 14, d: 0.12, t: [-0.064, 0.013, -0.06], fov: 30 },
 };
-export const FRAMES = (ORDER.length - 1) * FPT + 1;
+// Cuadros de cada tramo entre dos planos. El primero (hero → rueda) tiene una parada en el medio (01) y la cámara
+// gira mucho: lleva el triple para que se vea igual de suave que los demás.
+export const SEG = ORDER.slice(1).map((_, i) => (i === 0 ? FPT * 3 : FPT));
+// Cuadro donde empieza cada plano (KEYF[i] = plano ORDER[i]).
+export const KEYF = ORDER.map((_, i) => SEG.slice(0, i).reduce((a, b) => a + b, 0));
+export const FRAMES = KEYF[KEYF.length - 1] + 1;
+// Punto del recorrido → cuadro (con decimales) y al revés.
+export function frameOf(p) {
+  const i = Math.max(0, Math.min(Math.floor(p), ORDER.length - 2));
+  return KEYF[i] + (p - i) * SEG[i];
+}
 
 // Colores del cuerpo (los cuadros de colores se renderizan aparte: c-<slug>.png).
 // Foto de cada color para las tarjetas: 3/4 de frente, el producto llena el cuadrado central.
@@ -56,12 +66,14 @@ export const COLORS = [
   { slug: 'silver-purple', name: 'SILVER PURPLE', hex: '#3a2541', chip: '#3a2541' },
 ];
 
-// Flechas de cada plano. to = punto de la etiqueta dentro del cuadro (0..1; en pantallas angostas se acomoda).
+// Flechas de cada plano. to = punto de la etiqueta dentro del cuadro (0..1). En compu quedan quietas: van fuera de la
+// columna del texto (si un texto les pasa por encima, se esconden); en el celular se acomodan al lugar que hay.
+// pill = etiqueta con fondo, para las que caen sobre el aluminio claro.
 export const CALLOUTS = {
-  side: [{ text: 'TURN TO I · II · III, THEN PRESS', from: ['wheel'], to: [0.62, 0.14], pill: true }],
+  side: [{ text: 'SELECT I · II · III, THEN PRESS', from: ['wheel'], to: [0.62, 0.14], pill: true }],
   back: [
     { text: 'GEL CAPSULES ×3', from: ['capsule1', 'capsule2', 'capsule3'], to: [0.8, 0.1] },
-    { text: 'TURN + PRESS TO EJECT', from: ['wheel'], to: [0.4, 0.22], pill: true },
+    { text: 'SELECT + PRESS TO EJECT', from: ['wheel'], to: [0.4, 0.22], pill: true },
   ],
   rear: [
     { text: 'USB-C · 5 V IN', from: ['usb'], to: [0.5, 0.3] },
@@ -69,14 +81,14 @@ export const CALLOUTS = {
   ],
   under: [{ text: 'GEL DISPENSER', from: ['nozzle'], to: [0.86, 0.44] }],
   panel: [
-    { text: 'DOSE', from: ['dose'], to: [0.07, 0.72] },
-    { text: 'GEL SELECT 1 · 2 · 3', from: ['key1', 'key2', 'key3'], to: [0.27, 0.8] },
-    { text: 'MODE', from: ['mode'], to: [0.5, 0.12] },
-    { text: 'PUSH', from: ['push'], to: [0.53, 0.7] },
+    { text: 'DOSE', from: ['dose'], to: [0.16, 0.25], pill: true },
+    { text: 'GEL SELECT 1 · 2 · 3', from: ['key1', 'key2', 'key3'], to: [0.27, 0.8], pill: true },
+    { text: 'MODE', from: ['mode'], to: [0.5, 0.12], pill: true },
+    { text: 'PUSH', from: ['push'], to: [0.53, 0.7], pill: true },
   ],
   display: [
-    { text: 'STATUS LED', from: ['led'], to: [0.17, 0.14], pill: true },
-    { text: 'DOSE REGULATOR', from: ['doseBar'], to: [0.17, 0.3], pill: true },
+    { text: 'STATUS LED', from: ['led'], to: [0.385, 0.09], pill: true },
+    { text: 'DOSE REGULATOR', from: ['doseBar'], to: [0.51, 0.09], pill: true },
     { text: 'DISPENSE ANIMATION', from: ['moo'], to: [0.68, 0.1], pill: true },
     { text: 'SELECTED GEL', from: ['gel'], to: [0.9, 0.18], pill: true },
     { text: 'EMPTY GEL', from: ['empty'], to: [0.9, 0.32], pill: true, small: true },
@@ -117,7 +129,11 @@ export function cameraAt(p) {
   const pos = [target[0] + d * Math.cos(el) * Math.sin(az), target[1] + d * Math.sin(el), target[2] + d * Math.cos(el) * Math.cos(az)];
   return { pos, target, fov };
 }
-export const frameP = (f) => f / FPT;
+export function frameP(f) {
+  let i = 0;
+  while (i < SEG.length - 1 && f > KEYF[i + 1]) i++;
+  return i + (f - KEYF[i]) / SEG[i];
+}
 
 // Coordenadas de KeyShot (milímetros, sin centrar).
 export const toKeyShot = (v) => v.map((x, k) => +((x + CENTER[k]) * 1000).toFixed(3));

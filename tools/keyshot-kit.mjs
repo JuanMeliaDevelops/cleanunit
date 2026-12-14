@@ -274,6 +274,7 @@ elif MODE == "eject":
     # Las transformaciones de applyTransform son en ejes de la escena y alrededor del origen.
     KNOB_STEP = opt("CU_KNOB_STEP", 3, int)     # cuadros por cada cuarto de vuelta
     KNOB_PUSH = opt("CU_KNOB_PUSH", 2, int)     # cuadros del apretado
+    TURN_ONLY = opt("CU_EJECT_TURN_ONLY", 0, int) # 1 = solo el giro (con CU_KNOB_STEP=1 y 4K: fotos de la rueda quieta en II y III)
     KNOB_MM = opt("CU_KNOB_MM", 3.0, float)
     EJECT_VIEWS = [v for v in opt("CU_EJECT_VIEWS", "side,back").split(",") if v]
     knobs = [n for n in lux.getSceneTree().find(name="Boton eyect") if not n.isHidden()] or list(lux.getSceneTree().find(name="Boton eyect"))
@@ -340,6 +341,10 @@ elif MODE == "eject":
                 turned = want
                 i += 1
                 shot()
+            if TURN_ONLY:
+                turn(-turned)
+                place(PIVOT)
+                continue
             pushed = 0.0
             for j in range(1, KNOB_PUSH + 1):
                 want = KNOB_MM * j / float(KNOB_PUSH)
