@@ -111,6 +111,8 @@ p { margin: 0; }
 .disp.acting .action { opacity: 1; }
 .disp.full .action { clip-path: none; filter: none; }
 .disp.full .ui, .disp.off .ui { opacity: 0; }
+/* Ø de muestra (ver drawCallouts): la flecha EMPTY GEL señala algo aunque no haya cápsulas vacías. */
+.disp.hint .ui-zero.hint { opacity: 1 !important; }
 
 /* Teclas que se pueden tocar sobre el producto. */
 .hots { position: absolute; inset: 0; pointer-events: none; }
@@ -186,8 +188,9 @@ p { margin: 0; }
 .step > * { pointer-events: auto; max-width: 380px; }
 /* Corte entre 03 (atrás) y 04 (abajo): una franja del color del fondo sube con el scroll y tapa el producto; mientras
    tapa todo, el producto pasa a la vista de abajo, y al seguir bajando la franja se va y deja ver el render siguiente. */
-/* Franja del alto justo de la pantalla: tapa todo un momento y ahí cambia a la vista de abajo. */
-.cut { height: 100vh; height: 100svh; background: var(--bg); }
+/* Franja del 80% de la pantalla: cambia a la vista de abajo cuando su centro pasa el medio; en ese momento las dos
+   tiras que quedan a la vista (arriba y abajo) están vacías en las dos vistas, así el cambio no se ve. */
+.cut { height: 80vh; height: 80svh; background: var(--bg); }
 .step[data-side='right'] { align-items: flex-end; }
 .step[data-side='right'] > * { width: 380px; max-width: 100%; }
 .step h2 { font-size: clamp(36px, 4vw, 62px); line-height: 1; letter-spacing: -.02em; }

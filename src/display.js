@@ -58,6 +58,7 @@ export function mountDisplay(host) {
     const lines = [...Array(LINES)].map((_, k) => el('rect', { x, y: 197 + k * 6.2, width: 18, height: 3.1 }, g));
     const zero = el('text', { x: x + 9, y: 189, class: 'ui-t ui-zero', 'text-anchor': 'middle' }, g);
     zero.textContent = 'Ø';
+    if (i === 0) zero.classList.add('hint'); // el Ø del gel 1 se muestra de muestra cuando la flecha EMPTY GEL está a la vista
     return { lines, zero, col };
   });
 

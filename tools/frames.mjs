@@ -4,6 +4,7 @@
 // La transparencia se comprime con pérdida (alphaQuality): sin eso, el ruido de la sombra triplica el peso.
 //   node tools/frames.mjs "C:/Users/.../Desktop/cleanunit_frames/v2"
 // Llave de encendido (easter egg de rear): node tools/frames.mjs --power <carpeta con power-00.png …>
+// Solo las posiciones de las flechas: node tools/frames.mjs --anchors
 // Fotos sueltas (macros): node tools/frames.mjs --stills <carpeta> <salida en assets/img>
 // Planos 4K para el reposo: node tools/frames.mjs --keys "C:/Users/.../Desktop/cleanunit_frames/hires/keys"
 import fs from 'fs';
@@ -200,6 +201,14 @@ if (process.argv[2] === '--keys') {
     await sharp(path.join(src, f)).resize(2880).webp({ quality: 86, alphaQuality: 75, effort: 6 }).toFile(path.join(dest, f.replace('.png', '.webp')));
   }
   console.log(`still: ${kbOf(dest)} KB`);
+  bump();
+  process.exit(0);
+}
+
+if (process.argv[2] === '--anchors') {
+  // Solo las posiciones de las piezas (tools/dev/frames.html → renderAll({ images: false })), sin volver a convertir los cuadros.
+  const src = path.join(ROOT, 'tools/dev/shots/frames/frames.json'), dst = path.join(OUT, 'frames.json');
+  fs.writeFileSync(dst, JSON.stringify({ ...JSON.parse(fs.readFileSync(dst, 'utf8')), ...JSON.parse(fs.readFileSync(src, 'utf8')) }));
   bump();
   process.exit(0);
 }

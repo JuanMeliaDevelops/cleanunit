@@ -246,8 +246,11 @@ export async function createScene(canvas, { onReady, screenOff = false, pixelRat
     // Lucecitas sobre las teclas 1·2·3 (en el modelo se llaman opaque-3, opaque-2 y opaque).
     gled1: mid('opaque-3'), gled2: mid('opaque-2'), gled3: mid('opaque'),
     push: mid('hard-shiny-plastic-red').add(new THREE.Vector3(0, 0.003, 0)),
-    led: displayPoint(0.108, 0.18), doseBar: displayPoint(0.16, 0.77), moo: displayPoint(0.49, 0.8),
-    gel: displayPoint(0.84, 0.32), empty: displayPoint(0.792, 0.63), level: displayPoint(0.895, 0.72),
+    // En el display las flechas llegan al borde de cada elemento (del lado de su etiqueta), sin taparlo.
+    // Coordenadas del dibujo de 830×300 (src/display.js): led en x 83–99, ícono de dosis desde x 78, la vaca arriba en y 58,
+    // anillo de gel hasta x 736, Ø (cápsula vacía) hasta x 667 en y 182, barras de nivel hasta x 752.
+    led: displayPoint(0.096, 0.167), doseBar: displayPoint(0.091, 0.72), moo: displayPoint(0.49, 0.175),
+    gel: displayPoint(0.893, 0.293), empty: displayPoint(0.81, 0.607), level: displayPoint(0.912, 0.757),
     body: C(0.153, 0.11, 0.066),
   };
 

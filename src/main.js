@@ -283,8 +283,14 @@ function textBoxes() {
   }
   return out;
 }
+// Las flechas se ven solo con el plano quieto (en la parada del texto): apenas el producto se mueve se apagan,
+// así no se estiran mientras se scrollea.
+const calloutO = (p, k) => clamp(1 - Math.abs(p - k) * 40);
 function drawCallouts(p, f) {
   const { w, h } = rect;
+  // Con la flecha EMPTY GEL a la vista y ninguna cápsula vacía, el display muestra el Ø (cápsula vacía) de muestra.
+  const eg = callouts.find((c) => c.text === 'EMPTY GEL');
+  disp.classList.toggle('hint', !!eg && !playing && !ui.level.includes(0) && !(c => c.small && isMobile())(eg) && calloutO(p, eg.k) > 0.3);
   const boxes = textBoxes();
   // La línea de estado también es un texto: las etiquetas no se le apoyan encima.
   if (+statusEl.style.opacity > 0.05) boxes.push(statusEl.getBoundingClientRect());
@@ -299,8 +305,8 @@ function drawCallouts(p, f) {
   const vx0 = -rect.x + pad, vx1 = -rect.x + innerWidth - pad;
   const vy0 = Math.max(-rect.y + 64, pad), vy1 = Math.min(-rect.y + innerHeight, h) - pad;
   for (const c of callouts) {
-    const o = playing === 'full' ? 0 : clamp(1 - Math.abs(p - c.k) * 5);
-    const to = c.to;
+    const o = playing === 'full' ? 0 : calloutO(p, c.k);
+    const to = (isMobile() && c.mto) || c.to;
     c.label.style.opacity = o;
     c.path.style.opacity = o;
     c.dots.forEach((d) => (d.style.opacity = o));
@@ -357,7 +363,9 @@ function drawCallouts(p, f) {
       for (const [x, y] of pts) d += ` M${x},${by} V${y}`;
     } else {
       const [x, y] = pts[0];
-      d = Math.abs(y - ly) < 2 ? `M${ex},${ly} H${x}` : `M${ex},${ly} H${x} V${y}`;
+      // Etiqueta justo arriba o abajo de lo que señala: la línea sale derecho de su borde.
+      if (Math.abs(x - lx) < lw / 2 - 4) d = `M${x},${ly + (y > ly ? lh / 2 : -lh / 2)} V${y}`;
+      else d = Math.abs(y - ly) < 2 ? `M${ex},${ly} H${x}` : `M${ex},${ly} H${x} V${y}`;
     }
     c.path.setAttribute('d', d);
     c.dots.forEach((dot, i) => { dot.setAttribute('cx', pts[i][0]); dot.setAttribute('cy', pts[i][1]); });
@@ -448,7 +456,7 @@ function selectGel(n) {
 function toggleMode() {
   ui.manual = !ui.manual;
   sounds.key();
-  flash(ui.manual ? 'MODE → MANUAL DOSE' : `MODE → AUTOMATIC · ${doseName()}`);
+  flash(ui.manual ? 'MODE → MANUAL · PRESS PUSH' : `MODE → AUTO · HAND SENSOR · ${doseName()}`);
   sync();
 }
 // La perilla: girarla para los costados mueve la dosis; un toque salta al paso siguiente.
@@ -842,8 +850,7 @@ powerBtn.addEventListener('click', () => {
   pwr.on = !pwr.on;
   pwr.from = pwr.shown;
   pwr.t = performance.now();
-  sounds.detent();
-  if (pwr.on) setTimeout(() => sounds.power(), PWR_MS);
+  sounds.detent(); // solo el clic del switch: es visual, no prende ni apaga el producto ni el display
   dirty = true;
 });
 $('.box .hots').appendChild(powerBtn);
@@ -923,6 +930,18 @@ let shownP = null, lastT = 0;
 const CUT = pOf('rear');
 const cutEl = $('.tour .cut');
 const inCut = (f) => f > KEYF[CUT] && f < KEYF[CUT + 1];
+// Mientras la franja está en pantalla, cada vista se ve solo de su lado: atrás arriba de la franja y la vista de
+// abajo debajo de ella. Así las tiras que quedan descubiertas no cambian de golpe.
+function clipCut(p) {
+  let clip = '';
+  if (cutEl && p > CUT && p < CUT + 1) {
+    const r = cutEl.getBoundingClientRect();
+    if (r.bottom > 0 && r.top < innerHeight) {
+      clip = lastP <= CUT ? `inset(0 0 ${Math.max(0, rect.y + rect.h - r.top)}px 0)` : `inset(${Math.max(0, r.bottom - rect.y)}px 0 0 0)`;
+    }
+  }
+  if (box.style.clipPath !== clip) box.style.clipPath = clip;
+}
 function cutAt(p) {
   if (p <= CUT || p >= CUT + 1 || !cutEl) return { p };
   const r = cutEl.getBoundingClientRect();
@@ -942,6 +961,7 @@ function update() {
   const f = clamp(Math.round(frameOf(p)), 0, D.frames - 1);
   keepDecoded(f);
   placeBox(p);
+  clipCut(shownP);
   draw(f, p);
   drawCallouts(p, f);
   placeDisplay(f);

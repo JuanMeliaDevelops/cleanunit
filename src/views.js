@@ -108,13 +108,15 @@ export const CALLOUTS = {
   ],
   display: [
     // A la altura de lo que señalan, a los costados del producto: líneas rectas que no se cruzan ni tapan lo impreso.
-    { text: 'STATUS LED', from: ['led'], to: [0.24, 0.259], pill: true },
-    { text: 'DOSE REGULATOR', from: ['doseBar'], to: [0.24, 0.42], pill: true },
+    // mto = lugar en el celular (no hay costados): las de la fila de arriba del display van arriba del vidrio,
+    // así sus líneas bajan sin cruzar la interfaz.
+    { text: 'STATUS LED', from: ['led'], to: [0.24, 0.255], mto: [0.4, 0.15], pill: true },
+    { text: 'DOSE REGULATOR', from: ['doseBar'], to: [0.24, 0.406], pill: true },
     { text: 'DOSE', from: ['dose'], to: [0.24, 0.649], pill: true },
-    { text: 'DISPENSE ANIMATION', from: ['moo'], to: [0.572, 0.07], pill: true },
-    { text: 'SELECTED GEL', from: ['gel'], to: [0.9, 0.297], pill: true },
-    { text: 'EMPTY GEL', from: ['empty'], to: [0.9, 0.382], pill: true, small: true },
-    { text: 'GEL LEVEL', from: ['level'], to: [0.9, 0.47], pill: true, small: true },
+    { text: 'DISPENSE ANIMATION', from: ['moo'], to: [0.572, 0.07], mto: [0.572, 0.075], pill: true },
+    { text: 'SELECTED GEL', from: ['gel'], to: [0.9, 0.29], mto: [0.74, 0.15], pill: true },
+    { text: 'EMPTY GEL', from: ['empty'], to: [0.9, 0.375], pill: true, small: true },
+    { text: 'GEL LEVEL', from: ['level'], to: [0.9, 0.416], pill: true, small: true },
   ],
 };
 
