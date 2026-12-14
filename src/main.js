@@ -173,8 +173,8 @@ const MOBILE_MID = { 0.5: { fx: 0.495, zoom: 1, fade: 0, fadeT: 0 } };
 // Cada vista en el celular: si el producto es más ancho que la pantalla, se achica hasta entrar (con un margen)
 // y se centra; si además está cortado abajo, ese borde se esfuma.
 function mobileView(v, W, w0) {
-  const V = VIEWS[v], [x0, x1, cut] = V.bx || [0, 0];
-  const zoom = V.bx ? Math.min(1, (W - 24) / ((x1 - x0) * w0)) : 1;
+  const V = VIEWS[v], bx = V.mbx || V.bx, [x0, x1, cut] = bx || [0, 0];
+  const zoom = bx ? Math.min(1, (W - 24) / ((x1 - x0) * w0)) : 1;
   return { fx: zoom < 1 ? (x0 + x1) / 2 : V.mfx, zoom, fade: zoom < 1 && cut & 1 ? 1 : 0, fadeT: zoom < 1 && cut & 2 ? 1 : 0 };
 }
 function mobileAt(p, W, w0) {

@@ -27,6 +27,10 @@ export const VIEWS = {
 // en el celular el producto se achica hasta entrar entero a lo ancho.
 const BX = { hero: [0.298, 0.63], side: [0.227, 0.883, 3], back: [0.358, 0.691], rear: [0.016, 0.925, 2], under: [0.239, 0.783, 1], panel: [0.013, 0.597, 3], display: [0.348, 0.82], colors: [0.366, 0.619] };
 for (const [k, b] of Object.entries(BX)) VIEWS[k].bx = b;
+// Celular: recorte propio cuando el producto entero quedaría muy chico. Atrás: solo la zona del USB y la llave, así
+// se leen USB y POWER impresos (con todo el ancho el render medía ~240 px de alto y POWER unos 4 px).
+const MBX = { rear: [0.5, 0.86, 2] };
+for (const [k, b] of Object.entries(MBX)) VIEWS[k].mbx = b;
 export const ORDER = Object.keys(VIEWS);
 // mfx = centro del recorte en el celular, cuando no es el mismo que fx (en el panel, para que entre la rueda de dosis).
 for (const v of Object.values(VIEWS)) v.mfx ??= v.fx;
