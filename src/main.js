@@ -1082,6 +1082,8 @@ const decks = [
   { el: $('.duo .deck'), on: (p) => p >= pOf('panel') - 0.04 && p <= pOf('display') + 0.04 },
   { el: $('#action .play')?.parentElement, on: (p) => Math.abs(p - pOf('display')) <= 0.12 },
 ].filter((d) => d.el).map((d) => ({ ...d, btns: $$('button', d.el), state: null }));
+const DEFAULT_UI = () => ({ gel: 1, dose: 0.45, manual: false, level: [6, 9, 8] });
+const atDefault = () => { const d = DEFAULT_UI(); return ui.gel === d.gel && ui.dose === d.dose && ui.manual === d.manual && ui.level.every((v, i) => v === d.level[i]); };
 function syncDecks(p, f) {
   for (const d of decks) {
     // Mientras corre la demo completa su botón sigue activo (sirve para frenarla).
@@ -1115,8 +1117,12 @@ function update() {
   placePower(p);
   placeLeds(f);
   syncDecks(p, f);
-  if (ui.gel !== 1 && !playing && !wq && (selAt === null || Math.abs(p - selAt) > 0.75)) {
-    ui.gel = 1; selAt = null;
+  // Fuera de toda zona con botones activos, el producto vuelve a como viene (gel 1, dosis media, auto, cápsulas
+  // llenas): en esos cuadros el render lo muestra así, y los botones quedan marcados igual. No recuerda lo elegido.
+  if (!decks.some((d) => d.state) && !playing && !wq && !atDefault()) {
+    Object.assign(ui, DEFAULT_UI(), { level: [...DEFAULT_UI().level] });
+    selAt = null;
+    wheel = ui.gel; // la rueda vuelve a I sin animación (no se ve: el producto ya está en otra vista)
     if (!stage.classList.contains('live')) setStatus(ready());
     sync();
   }
