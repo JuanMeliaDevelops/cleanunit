@@ -94,7 +94,7 @@ export const COLORS = [
 // columna del texto (si un texto les pasa por encima, se esconden); en el celular se acomodan al lugar que hay.
 // pill = etiqueta con fondo, para las que caen sobre el aluminio claro.
 export const CALLOUTS = {
-  side: [{ text: 'SELECT I · II · III, THEN PRESS', from: ['wheel'], to: [0.62, 0.14], pill: true }],
+  side: [{ text: 'SELECT I · II · III, THEN PRESS', from: ['wheel'], to: [0.62, 0.2], pill: true }], // más abajo: no al ras del encabezado
   back: [
     { text: 'GEL CAPSULES ×3', from: ['capsule1', 'capsule2', 'capsule3'], to: [0.8, 0.1] },
     { text: 'SELECT + PRESS TO EJECT', from: ['wheel'], to: [0.4, 0.22], pill: true },
@@ -106,9 +106,11 @@ export const CALLOUTS = {
   under: [{ text: 'GEL DISPENSER', from: ['nozzle'], to: [0.86, 0.44] }],
   panel: [
     { text: 'DOSE', from: ['dose'], to: [0.16, 0.25], pill: true },
-    { text: 'GEL SELECT', from: ['key1', 'key2', 'key3'], to: [0.27, 0.8], pill: true },
-    { text: 'MODE', from: ['mode'], to: [0.5, 0.12], pill: true },
-    { text: 'PUSH', from: ['push'], to: [0.53, 0.7], pill: true },
+    // Cerca de lo que señalan (las teclas están en y ≈ 0.39–0.47 del cuadro): GEL SELECT justo debajo del borde del
+    // panel, MODE y PUSH a la derecha de sus teclas.
+    { text: 'GEL SELECT', from: ['key1', 'key2', 'key3'], to: [0.25, 0.6], pill: true },
+    { text: 'MODE', from: ['mode'], to: [0.5, 0.37], pill: true },
+    { text: 'PUSH', from: ['push'], to: [0.5, 0.53], pill: true },
   ],
   display: [
     // A la altura de lo que señalan, a los costados del producto: líneas rectas que no se cruzan ni tapan lo impreso.
