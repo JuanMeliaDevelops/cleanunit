@@ -343,6 +343,12 @@ p { margin: 0; }
 .lightbox .lb-close { top: 20px; right: var(--pad); }
 .lightbox .lb-prev { right: calc(var(--pad) + 48px); bottom: 20px; }
 .lightbox .lb-next { right: var(--pad); bottom: 20px; }
+/* Colores: fondo claro como el de su sección. */
+.lightbox.light { background: rgba(242, 242, 240, .98); color: #111; }
+.lightbox.light .cap { color: #5d5d5a; }
+.lightbox.light button { background: rgba(255, 255, 255, .8); border-color: #cfcfcb; color: #111; }
+.lightbox.light button:hover { border-color: #111; }
+.lineup li[data-full] { cursor: zoom-in; }
 
 
 /* ---------- Planos ---------- */

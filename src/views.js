@@ -5,7 +5,7 @@
 export const CENTER = [0.1527, 0, 0.0081];
 export const FOV = 30; // ángulo de visión vertical por defecto (grados); cada plano puede tener el suyo
 export const ASPECT = 16 / 9; // cuadros apaisados, a pantalla completa
-export const FPT = 48; // cuadros por transición entre dos planos
+export const FPT = 96; // cuadros por transición entre dos planos (muchos: el giro se ve fluido sin fundir cuadros)
 
 // Planos del recorrido, cerca del producto y como en una película (ver keyshot/ESTILO-TE.md).
 // az = giro alrededor del producto (0 = frente, 90 = lado de la rueda, 180 = atrás), el = altura (grados),

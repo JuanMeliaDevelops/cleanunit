@@ -192,6 +192,53 @@ VIEWS.update(json.loads(opt("CU_CAMS", "{}")))   # cámaras de prueba {nombre: [
 if MODE in ("test", "frames", "color", "colors", "keys", "macros", "eject", "press"):
     studio()
 
+
+# Llave de encendido nueva (atrás). La pieza "Power button" del modelo es un solo bloque naranja: al correrla se
+# veía el agujero del corte. Se esconde y se cargan las tres piezas de keyshot/power-switch (node keyshot/power-switch.mjs):
+# perilla y tira naranjas (se mueven juntas) y una base negra mate en el fondo del corte, que queda a la vista apagada.
+# CU_SWITCH=0 usa la pieza original. Solo en esta sesión: el .bip no se guarda.
+SWITCH_DIR = opt("CU_SWITCH_DIR", "") or (os.path.join(os.path.dirname(os.path.abspath(KIT)), "power-switch") if "KIT" in globals() else "") or (os.path.join(os.path.dirname(os.path.abspath(__file__)), "power-switch") if "__file__" in globals() else "")
+SWITCH = {}
+SWITCH_LOG = []
+def new_switch():
+    if not SWITCH_DIR or not os.path.exists(os.path.join(SWITCH_DIR, "power-knob.obj")):
+        print("Aviso: no encuentro keyshot/power-switch; queda la llave original")
+        return
+    root = lux.getSceneTree()
+    # Ya cargada en esta sesión (otra tanda del mismo KeyShot): se usan esas piezas.
+    have = {}
+    for name in ("power-knob", "power-strip", "power-base"):
+        ns = [n for n in root.find(name=name) if n.getName() == name]
+        if ns:
+            have[name] = ns[0]
+    if len(have) == 3:
+        SWITCH.update(have)
+        lux.setRenderEngine(lux.RENDER_ENGINE_PRODUCT_GPU)
+        SWITCH_LOG.append("ya cargada")
+        return
+    old = [n for n in root.find(name="Power button") if not n.isHidden()]
+    red = old[-1].getMaterial()
+    for n in old:
+        n.hide()
+    io = lux.getImportOptions()
+    for k, v in (("center_geometry", False), ("snap_to_ground", False), ("adjust_camera_look_at", False), ("adjust_environment", False), ("camera_import", False), ("update_mode", False), ("new_import", False)):
+        io[k] = v
+    for name, mat in (("power-knob", red), ("power-strip", red), ("power-base", "Hard Textured Plastic Black #1")):
+        node = lux.importFile(os.path.join(SWITCH_DIR, name + ".obj"), showOpts=False, opts=io)["added"][0]
+        for n in [node] + list(node.find(name="")):
+            try:
+                n.setMaterial(mat)
+            except Exception:
+                pass
+        SWITCH[name] = node
+    # Importar puede dejar el motor en CPU: se vuelve a GPU (todo render en GPU).
+    before = lux.getRenderEngine()
+    lux.setRenderEngine(lux.RENDER_ENGINE_PRODUCT_GPU)
+    print("llave nueva: motor %s -> %s" % (before, lux.getRenderEngine()))
+    SWITCH_LOG.append("motor %s -> %s" % (before, lux.getRenderEngine()))
+if MODE in ("frames", "keys", "press", "test", "eject", "macros", "color", "colors") and opt("CU_SWITCH", "1") != "0":
+    new_switch()
+
 if MODE == "cameras":
     for name, c in VIEWS.items():
         cam = "cu_" + name
@@ -507,19 +554,24 @@ elif MODE == "press":
     if ONLY and "power" in ONLY:
         # Easter egg de 03 (rear): la llave de encendido se desliza. Vista rear, la llave corrida de 0 a CU_POWER_MM
         # sobre el eje del mundo CU_POWER_AXIS (0 x, 1 y, 2 z) en CU_POWER_N cuadros: power/power-00.png ...
-        pw = kids["Power button"]
         ax = opt("CU_POWER_AXIS", 0, int)
         mm = opt("CU_POWER_MM", 4.0, float)
         nn = opt("CU_POWER_N", 2, int)
         apply(VIEWS["rear"])
-        c = vec(pw.getCenter())
+        # Con la llave nueva se mueven perilla y tira (la base queda); con la original, la pieza entera.
+        # La tira corre CU_POWER_STRIP_EXTRA mm más que la perilla (power-switch.mjs: termina escondida debajo).
+        movers = [SWITCH["power-knob"], SWITCH["power-strip"]] if SWITCH else [kids["Power button"]]
+        extra = [0.0, opt("CU_POWER_STRIP_EXTRA", 0.6, float)] if SWITCH else [0.0]
+        starts = [vec(n.getCenter()) for n in movers]
         for i in range(nn):
-            t = list(c)
-            t[ax] += mm * i / max(nn - 1, 1)
-            place(pw, tuple(t))
+            for n, c, e in zip(movers, starts, extra):
+                t = list(c)
+                t[ax] += (mm + (e if mm > 0 else -e)) * i / max(nn - 1, 1)
+                place(n, tuple(t))
             render(os.path.join(dest, "power-%02d.png" % i), SAMPLES)
             print("power", i)
-        place(pw, c)
+        for n, c in zip(movers, starts):
+            place(n, c)
 
 elif MODE == "macros":
     for name, c in MACROS.items():

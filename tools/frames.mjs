@@ -5,6 +5,9 @@
 //   node tools/frames.mjs "C:/Users/.../Desktop/cleanunit_frames/v2"
 // Llave de encendido (easter egg de rear): node tools/frames.mjs --power <carpeta con power-00.png …>
 // Solo las posiciones de las flechas: node tools/frames.mjs --anchors
+// Un tramo vuelto a renderizar (los demás cuadros como archivos vacíos): node tools/frames.mjs --some <carpeta>
+// Retoque de lo impreso alrededor de la perilla en la foto de arriba: node tools/retouch-dose.mjs <display.png> <salida.png>
+// (después, la salida va como base.png de --press)
 // Fotos sueltas (macros): node tools/frames.mjs --stills <carpeta> <salida en assets/img>
 // Planos 4K para el reposo: node tools/frames.mjs --keys "C:/Users/.../Desktop/cleanunit_frames/hires/keys"
 import fs from 'fs';
@@ -21,7 +24,9 @@ const save = (src, width, dest) => sharp(src).resize(width).webp(WEBP).toFile(de
 // En compu (1600) además van en AVIF: 20–35% menos peso, igual o más fiel al render, y el navegador los abre más rápido
 // que el webp. En el celular (960) queda webp: ahí el AVIF casi no ahorra y los teléfonos lo abren más lento.
 const AVIF = { quality: 60, effort: 5 };
-const saveAvif = (src, dest) => sharp(src).resize(1600).avif(AVIF).toFile(dest);
+const saveAvif = (src, dest, width = 1600) => sharp(src).resize(width).avif(AVIF).toFile(dest);
+// Pantallas grandes o densas: cuadros de 2560 (solo AVIF; sin AVIF se usan los de 1600 en webp).
+const HD = 2560;
 // Nueva versión en frames.json (v): la web la agrega a cada cuadro, foto y clip para no usar copias viejas guardadas.
 function bump() {
   const f = path.join(OUT, 'frames.json');
@@ -102,12 +107,20 @@ if (process.argv[2] === '--power') {
   const names = fs.readdirSync(src).filter((f) => /^power-\d\d\.png$/.test(f)).sort().map((f) => f.slice(0, -4));
   const bufs = await Promise.all(names.map(async (n) => (await sharp(path.join(src, n + '.png')).resize(W).ensureAlpha().raw().toBuffer({ resolveWithObject: true }))));
   const H = bufs[0].info.height, base = bufs[0].data;
-  let x0 = W, y0 = H, x1 = -1, y1 = -1;
-  for (const { data: b } of bufs.slice(1)) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const i = (y * W + x) * 4;
-    if (Math.abs(b[i] - base[i]) + Math.abs(b[i + 1] - base[i + 1]) + Math.abs(b[i + 2] - base[i + 2]) > 36) {
-      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  // Zona que cambia: bloques de 8×8 donde cambia al menos un tercio de los pixeles (el ruido del render cambia
+  // pixeles sueltos en toda la foto y no cuenta).
+  const B = 8, bw = Math.ceil(W / B), bh = Math.ceil(H / B), hits = new Uint16Array(bw * bh);
+  for (const { data: b } of bufs.slice(1)) {
+    const seen = new Uint8Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4;
+      if (!seen[y * W + x] && Math.abs(b[i] - base[i]) + Math.abs(b[i + 1] - base[i + 1]) + Math.abs(b[i + 2] - base[i + 2]) > 36) { seen[y * W + x] = 1; hits[((y / B) | 0) * bw + ((x / B) | 0)]++; }
     }
+  }
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
+    if (hits[by * bw + bx] < (B * B) / 3) continue;
+    x0 = Math.min(x0, bx * B); y0 = Math.min(y0, by * B); x1 = Math.max(x1, bx * B + B - 1); y1 = Math.max(y1, by * B + B - 1);
   }
   x0 = Math.max(0, x0 - PAD); y0 = Math.max(0, y0 - PAD); x1 = Math.min(W - 1, x1 + PAD); y1 = Math.min(H - 1, y1 + PAD);
   const w = x1 - x0 + 1, h = y1 - y0 + 1;
@@ -213,19 +226,22 @@ if (process.argv[2] === '--anchors') {
   process.exit(0);
 }
 
-const SRC = path.resolve(process.argv[2] || path.join(ROOT, 'tools/dev/shots/frames'));
-const files = fs.readdirSync(SRC).filter((f) => /^f\d{3}\.png$/.test(f)).sort();
-if (!files.includes('f000.png')) { console.error('No encuentro f000.png en ' + SRC); process.exit(1); }
+// --some <carpeta>: solo los cuadros que hay en esa carpeta (por ejemplo, un tramo renderizado de nuevo), sin borrar el resto.
+const SOME = process.argv[2] === '--some';
+const SRC = path.resolve((SOME ? process.argv[3] : process.argv[2]) || path.join(ROOT, 'tools/dev/shots/frames'));
+// Los cuadros vacíos (0 bytes) no se renderizan ni se usan: el tramo de la franja entre atrás y abajo.
+const files = fs.readdirSync(SRC).filter((f) => /^f\d{3}\.png$/.test(f) && fs.statSync(path.join(SRC, f)).size > 0).sort();
+if (!SOME && !files.includes('f000.png')) { console.error('No encuentro f000.png en ' + SRC); process.exit(1); }
 
-for (const s of SIZES) {
+for (const s of [...SIZES, HD]) {
   const dir = path.join(OUT, String(s));
-  fs.rmSync(dir, { recursive: true, force: true });
+  if (!SOME) fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
 }
 // De a 8 en paralelo.
 for (let i = 0; i < files.length; i += 8) {
   await Promise.all(files.slice(i, i + 8).flatMap((f) =>
-    [...SIZES.map((s) => save(path.join(SRC, f), s, path.join(OUT, String(s), f.replace('.png', '.webp')))), saveAvif(path.join(SRC, f), path.join(OUT, '1600', f.replace('.png', '.avif')))]));
+    [...SIZES.map((s) => save(path.join(SRC, f), s, path.join(OUT, String(s), f.replace('.png', '.webp')))), saveAvif(path.join(SRC, f), path.join(OUT, '1600', f.replace('.png', '.avif'))), saveAvif(path.join(SRC, f), path.join(OUT, String(HD), f.replace('.png', '.avif')), HD)]));
 }
 
 // Posiciones de las piezas en cada cuadro (las genera tools/dev/frames.html con las mismas cámaras).
@@ -238,4 +254,4 @@ if (fs.existsSync(json)) {
 }
 bump();
 
-console.log(`${files.length} cuadros → assets/frames/` + SIZES.map((s) => `${s}: ${kbOf(path.join(OUT, String(s)))} KB`).join(' · '));
+console.log(`${files.length} cuadros → assets/frames/` + [...SIZES, HD].map((s) => `${s}: ${kbOf(path.join(OUT, String(s)))} KB`).join(' · '));

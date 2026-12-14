@@ -36,7 +36,24 @@ let width = 960;
 const blobs = [];
 const bmps = new Map();
 const decoding = new Set();
-const decodeWin = () => (isMobile() ? 36 : 72);
+const decodeWin = () => (isMobile() ? 48 : 72);
+// Quieto entre dos paradas (sin foto 4K): un momento después se cambia ese cuadro por su versión de 2560, en pantallas
+// grandes o densas. En movimiento quedan los de 1600: se descomprimen rápido y el giro no se traba.
+const hd = { f: -1, im: null, want: -1, t: 0 };
+const wantsHD = () => !isMobile() && rect.w * Math.min(devicePixelRatio, 2) > 1700;
+async function loadHD(f) {
+  hd.want = f;
+  try {
+    if (!(await avifOK)) return;
+    const r = await fetch(`/assets/frames/2560/f${String(f).padStart(3, '0')}.avif${qv()}`);
+    if (!r.ok || hd.want !== f) return;
+    const b = await decodeFrame(await r.blob());
+    if (hd.want !== f) { b.close?.(); return; }
+    hd.im?.close?.();
+    Object.assign(hd, { f, im: b });
+    dirty = true;
+  } catch (e) { /* queda el de 1600 */ }
+}
 let dirty = true;
 let stageVisible = true;
 let lastP = 0;
@@ -74,11 +91,20 @@ async function loadFrames() {
 const decodeFrame = (blob) => window.createImageBitmap
   ? createImageBitmap(blob)
   : new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = URL.createObjectURL(blob); });
-// Mantiene descomprimidos los cuadros alrededor de c (de cerca a lejos, de a 4) y suelta los que quedaron lejos.
+// Mantiene descomprimidos los cuadros alrededor de c (de a 4) y suelta los que quedaron lejos. Primero uno cada 8,
+// después cada 4, cada 2 y todos: con un scroll muy rápido siempre hay un cuadro cerca, aunque no estén todos.
+const OFFSETS = (win) => {
+  const seen = new Set(), out = [];
+  for (const step of [8, 4, 2, 1]) for (let d = 0; d <= win; d += step) if (!seen.has(d)) { seen.add(d); out.push(d); }
+  return out;
+};
+let offsets = null;
 function keepDecoded(c) {
   const win = decodeWin();
+  if (!offsets || offsets.win !== win) { offsets = OFFSETS(win); offsets.win = win; }
   for (const [f, b] of bmps) if (Math.abs(f - c) > win + 12) { b.close?.(); bmps.delete(f); }
-  for (let d = 0; d <= win && decoding.size < 4; d++) {
+  for (const d of offsets) {
+    if (decoding.size >= 4) break;
     for (const f of d ? [c + d, c - d] : [c]) {
       if (f < 0 || f >= D.frames || bmps.has(f) || decoding.has(f) || !blobs[f] || decoding.size >= 4) continue;
       decoding.add(f);
@@ -903,19 +929,17 @@ function draw(f, p) {
   const dpr = Math.min(devicePixelRatio, still ? 3 : 2, (still ? 2880 : 2600) / rect.w);
   const pw = Math.round(rect.w * dpr), ph = Math.round(rect.h * dpr);
   if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
-  const im = wh ? wh.im : still || nearest(f);
+  // Quieto un momento fuera de una parada: el cuadro en 2560.
+  if (!wh && !still && wantsHD()) {
+    if (settled && hd.f !== f && hd.want !== f) { if (!hd.t) hd.t = performance.now() + 160; if (performance.now() >= hd.t) loadHD(f); else dirty = true; }
+    if (!settled) hd.t = 0;
+  }
+  const im = wh ? wh.im : still || (hd.f === f && hd.im) || nearest(f);
   if (!im) return;
   g.imageSmoothingQuality = 'high';
   g.clearRect(0, 0, pw, ph);
-  // Entre dos cuadros se funden los dos según dónde cae el scroll: el giro no salta de a un cuadro.
-  const fp = clamp(frameOf(p), 0, D.frames - 1), f0 = Math.floor(fp), a = fp - f0;
-  const A = bmps.get(f0), B = bmps.get(f0 + 1);
-  if (!wh && im !== still && A && B && a > 0.03 && a < 0.97) {
-    g.drawImage(A, 0, 0, pw, ph);
-    g.globalAlpha = a;
-    g.drawImage(B, 0, 0, pw, ph);
-    g.globalAlpha = 1;
-  } else g.drawImage(im, 0, 0, pw, ph);
+  // Un solo cuadro por vez, nítido: hay tantos cuadros (FPT) que el giro se ve continuo sin fundir dos imágenes.
+  g.drawImage(im, 0, 0, pw, ph);
   if (still && im === still && STILL_AT[sf] === 'display') drawPress(pw, ph, still);
   if (still && im === still && STILL_AT[sf] === 'rear') drawPower(pw, ph);
   if (!bootAt) bootAt = performance.now() + BOOT_MS;
@@ -923,7 +947,7 @@ function draw(f, p) {
 }
 
 // El recorrido sigue al scroll con una inercia corta: en el celular el scroll llega a saltos y así el giro queda continuo.
-let shownP = null, lastT = 0;
+let shownP = null, lastT = 0, settled = false;
 // De 03 (atrás) a 04 (abajo) no hay cambio de perspectiva: una franja del color del fondo (.cut) sube con el scroll
 // y tapa el producto; cuando su mitad pasa la mitad de la pantalla (está tapando todo) el producto ya está en la vista
 // de abajo, y la franja se va dejándolo ver. Los cuadros del medio no se usan ni se bajan.
@@ -955,6 +979,7 @@ function update() {
   else shownP += (target - shownP) * (1 - Math.exp(-dt / 85));
   if (Math.abs(target - shownP) < 0.001) shownP = target;
   else dirty = true;
+  settled = shownP === target;
   const cut = cutAt(shownP);
   const p = cut.p;
   lastP = p;
@@ -997,7 +1022,7 @@ addEventListener('resize', () => (dirty = true));
     loadFrames();
     setStatus(ready());
     stage.classList.add('ready');
-    if (location.search.includes('debug')) window.__cu = { update, progress, D, bmps, blobs, ejImgs, wheelImage, act, control, ui, level, sounds, goto: (i) => steps[i].scrollIntoView({ block: 'center' }) };
+    if (location.search.includes('debug')) window.__cu = { update, progress, D, bmps, blobs, ejImgs, wheelImage, act, control, ui, level, sounds, hd, dbg: () => ({ settled, shownP, rectW: rect.w, mobile: isMobile(), hdOK: wantsHD() }), goto: (i) => steps[i].scrollIntoView({ block: 'center' }) };
     requestAnimationFrame(frame);
   } catch (err) {
     console.error(err);
@@ -1027,27 +1052,33 @@ addEventListener('scroll', tone, { passive: true });
 addEventListener('resize', tone);
 tone();
 
-// Galería: tocar una foto la abre a pantalla completa (versión grande, se baja recién ahí).
-// Flechas, Esc, deslizar en el celular o tocar el fondo para cerrar.
+// Galería y colores: tocar una foto la abre a pantalla completa (versión grande, se baja recién ahí).
+// Flechas, Esc, deslizar en el celular o tocar el fondo para cerrar. Cada grupo pasa solo entre sus fotos.
 const lb = $('.lightbox');
-const figs = $$('.macros figure[data-full]');
-let shown = 0;
+const groups = [
+  { items: $$('.macros figure[data-full]'), label: (el) => $('.label', el).textContent, text: (el) => $('figcaption span', el).textContent },
+  // Colores: sobre fondo claro, como en su sección (el negro no se pierde).
+  { items: $$('.lineup li[data-full]'), light: true, label: () => 'color', text: (el) => $('.name', el).textContent },
+];
+let group = groups[0], shown = 0;
 function showPhoto(i) {
+  const figs = group.items;
   shown = (i + figs.length) % figs.length;
   const fig = figs[shown], img = $('img', lb), cap = $('.cap', lb);
   img.src = fig.dataset.full;
   img.alt = $('img', fig).alt;
   const b = document.createElement('b');
-  b.textContent = $('.label', fig).textContent;
-  cap.replaceChildren(b, $('figcaption span', fig).textContent);
+  b.textContent = group.label(fig);
+  cap.replaceChildren(b, group.text(fig));
+  lb.classList.toggle('light', !!group.light);
   // La siguiente queda pedida para que el paso sea inmediato.
   new Image().src = figs[(shown + 1) % figs.length].dataset.full;
 }
-figs.forEach((fig, i) => {
+for (const gr of groups) gr.items.forEach((fig, i) => {
   fig.tabIndex = 0;
   fig.setAttribute('role', 'button');
   fig.setAttribute('aria-label', 'See full size: ' + $('img', fig).alt);
-  const open = () => { showPhoto(i); lb.showModal(); document.documentElement.style.overflow = 'hidden'; sounds.tick(); };
+  const open = () => { group = gr; showPhoto(i); lb.showModal(); document.documentElement.style.overflow = 'hidden'; sounds.tick(); };
   fig.addEventListener('click', open);
   fig.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
 });
