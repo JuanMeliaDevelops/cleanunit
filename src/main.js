@@ -855,6 +855,10 @@ function drawPress(pw, ph, still) {
   const put = (file, r, a) => {
     const im = pressImgs[file];
     if (!im || !r || a <= 0) return;
+    // Imagen y lugar tienen que ser de la misma versión: si la proporción no coincide (frames.json viejo con
+    // recortes nuevos, por ejemplo durante una publicación) no se dibuja, en vez de verse una tecla estirada.
+    const ar = (r[2] * pw) / (r[3] * ph), ai = im.width / im.height;
+    if (Math.abs(ar / ai - 1) > 0.06) return;
     g.globalAlpha = Math.min(1, a);
     g.drawImage(im, r[0] * pw, r[1] * ph, r[2] * pw, r[3] * ph);
     g.globalAlpha = 1;
