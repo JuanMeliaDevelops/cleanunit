@@ -230,7 +230,8 @@ function fitAt(p, H, h) {
   const t = ease(clamp((p - FIT_K[i]) / (FIT_K[i + 1] - FIT_K[i])));
   return { s: lerp(a.s, b.s, t), y: lerp(a.y, b.y, t), fade: lerp(a.fade, b.fade, t), sp: lerp(a.sp, b.sp, t), span: a.span || b.span };
 }
-function placeBox(p) {
+// Dónde va el cuadro del producto en el punto p del recorrido (sin tocar nada).
+function boxAt(p) {
   const W = innerWidth, H = innerHeight;
   let w, h, x, y, fade = 0, fadeT = 0;
   if (isMobile()) {
@@ -266,6 +267,10 @@ function placeBox(p) {
       x = lerp(x, x2, f.sp); y = lerp(y, y2, f.sp); w = lerp(w, w2, f.sp); h = w / ASPECT;
     }
   }
+  return { x, y, w, h, fade, fadeT };
+}
+function placeBox(p) {
+  const { x, y, w, h, fade, fadeT } = boxAt(p);
   rect = { x, y, w, h };
   box.style.setProperty('--fade', fade.toFixed(3));
   box.style.setProperty('--fade-t', fadeT.toFixed(3));
@@ -312,6 +317,23 @@ function textBoxes() {
 // Las flechas se ven solo con el plano quieto (en la parada del texto): apenas el producto se mueve se apagan,
 // así no se estiran mientras se scrollea.
 const calloutO = (p, k) => clamp(1 - Math.abs(p - k) * 40);
+// Borde derecho de la columna de texto de la parada k (todo el texto, se vea o no), solo lo que empieza a la
+// izquierda de x. Para un ancho de pantalla dado no cambia al scrollear.
+const colCache = new Map();
+function colRight(k, x) {
+  const key = k + ':' + innerWidth + ':' + Math.round(x / 8);
+  if (colCache.has(key)) return colCache.get(key);
+  let r = -Infinity;
+  // Las paradas 06 y 07 comparten un texto fijo (.duo-body): también cuenta.
+  const duo = document.querySelector('.duo .step[data-p="' + k + '"]') ? duoEls : [];
+  for (const el of [...document.querySelectorAll('.tour .step[data-p="' + k + '"] > *'), ...duo]) {
+    const bx = el.getBoundingClientRect();
+    if (bx.width && bx.left < x) r = Math.max(r, bx.right);
+  }
+  if (colCache.size > 200) colCache.clear();
+  colCache.set(key, r);
+  return r;
+}
 function drawCallouts(p, f) {
   const { w, h } = rect;
   // Con la flecha EMPTY GEL a la vista y ninguna cápsula vacía, el display muestra el Ø (cápsula vacía) de muestra.
@@ -350,13 +372,17 @@ function drawCallouts(p, f) {
       return boxes.find((r) => L < r.right + m && L + lw > r.left - m && T < r.bottom + m && T + lh > r.top - m);
     };
     let hidden = false;
-    // En compu no se mueven: si un texto les pasa por encima, se esconden un momento
-    // (las que van a la izquierda de lo que señalan primero se corren hasta el borde del texto, si ahí entran).
+    // En compu quedan fijas mientras se scrollea: si su lugar cae sobre la columna del texto de esa parada, van pegadas
+    // al borde de toda la columna (no al del renglón que pasa por al lado, que cambia y las hacía saltar). Si igual
+    // un texto les pasa por encima, se esconden un momento.
     if (!isMobile()) {
-      const hit = hitAt(lx, ly);
-      const rx = hit && hit.right + m - rect.x + lw / 2;
-      if (hit && rx + lw / 2 < pts[0][0] - 8 && !hitAt(rx, ly)) lx = rx;
-      else hidden = !!hit;
+      const col = colRight(c.k, rect.x + pts[0][0]);
+      const L = rect.x + lx - lw / 2;
+      if (col > -Infinity && L < col + m) {
+        const rx = col + m - rect.x + lw / 2;
+        if (rx + lw / 2 < pts[0][0] - 8) lx = rx;
+      }
+      hidden = !!hitAt(lx, ly);
     }
     else for (let pass = 0; pass < 4; pass++) {
       const hit = hitAt(lx, ly);
@@ -934,8 +960,10 @@ function draw(f, p) {
     if (settled && hd.f !== f && hd.want !== f) { if (!hd.t) hd.t = performance.now() + 160; if (performance.now() >= hd.t) loadHD(f); else dirty = true; }
     if (!settled) hd.t = 0;
   }
-  const im = wh ? wh.im : still || (hd.f === f && hd.im) || nearest(f);
-  if (!im) return;
+  // La primera vez solo el cuadro justo: uno vecino aparecería encima de la foto de espera (otro ángulo superpuesto).
+  const first = !stage.classList.contains('drawn');
+  const im = wh ? wh.im : still || (hd.f === f && hd.im) || (first ? bmps.get(f) : nearest(f));
+  if (!im) { if (first) dirty = true; return; }
   g.imageSmoothingQuality = 'high';
   g.clearRect(0, 0, pw, ph);
   // Un solo cuadro por vez, nítido: hay tantos cuadros (FPT) que el giro se ve continuo sin fundir dos imágenes.
@@ -943,6 +971,8 @@ function draw(f, p) {
   if (still && im === still && STILL_AT[sf] === 'display') drawPress(pw, ph, still);
   if (still && im === still && STILL_AT[sf] === 'rear') drawPower(pw, ph);
   if (!bootAt) bootAt = performance.now() + BOOT_MS;
+  // Si no es el cuadro de la foto de espera (la página abrió más abajo), cambio seco, sin fundido entre los dos.
+  if (first && f !== 0) stage.classList.add('snap');
   stage.classList.add('drawn');
 }
 
@@ -956,15 +986,48 @@ const cutEl = $('.tour .cut');
 const inCut = (f) => f > KEYF[CUT] && f < KEYF[CUT + 1];
 // Mientras la franja está en pantalla, cada vista se ve solo de su lado: atrás arriba de la franja y la vista de
 // abajo debajo de ella. Así las tiras que quedan descubiertas no cambian de golpe.
+// La franja es fina: funciona como cortina. Del otro lado de la franja, una segunda capa (.box2) muestra la otra
+// vista quieta (su foto 4K o su cuadro), así arriba se ve atrás y abajo la vista de abajo, sin saltos.
+const box2 = $('.box2'), canvas2 = $('.box2 canvas'), g2 = canvas2?.getContext('2d');
+const cutIm = {};
+function cutImage(f) {
+  const name = STILL_AT[f];
+  if (wantsStill()) { loadStill(name); if (stills[name]) return stills[name]; }
+  if (bmps.has(f)) return bmps.get(f);
+  if (cutIm[f] === undefined && blobs[f]) {
+    cutIm[f] = null;
+    decodeFrame(blobs[f]).then((b) => { cutIm[f] = b; dirty = true; }, () => { delete cutIm[f]; });
+  }
+  return cutIm[f] || null;
+}
 function clipCut(p) {
-  let clip = '';
+  let clip = '', show = false;
   if (cutEl && p > CUT && p < CUT + 1) {
     const r = cutEl.getBoundingClientRect();
     if (r.bottom > 0 && r.top < innerHeight) {
-      clip = lastP <= CUT ? `inset(0 0 ${Math.max(0, rect.y + rect.h - r.top)}px 0)` : `inset(${Math.max(0, r.bottom - rect.y)}px 0 0 0)`;
+      const top = lastP <= CUT; // la capa principal muestra atrás (arriba de la franja)
+      clip = top ? `inset(0 0 ${Math.max(0, rect.y + rect.h - r.top)}px 0)` : `inset(${Math.max(0, r.bottom - rect.y)}px 0 0 0)`;
+      const o = top ? CUT + 1 : CUT, f = KEYF[o], im = box2 && cutImage(f);
+      if (im) {
+        const b = boxAt(o);
+        box2.style.width = b.w + 'px';
+        box2.style.height = b.h + 'px';
+        box2.style.transform = `translate(${b.x}px, ${b.y}px)`;
+        box2.style.setProperty('--fade', b.fade.toFixed(3));
+        box2.style.setProperty('--fade-t', b.fadeT.toFixed(3));
+        box2.style.clipPath = top ? `inset(${Math.max(0, r.bottom - b.y)}px 0 0 0)` : `inset(0 0 ${Math.max(0, b.y + b.h - r.top)}px 0)`;
+        const dpr = Math.min(devicePixelRatio, 2, 2880 / b.w), pw = Math.round(b.w * dpr), ph = Math.round(b.h * dpr);
+        if (canvas2.width !== pw || canvas2.height !== ph || canvas2.dataset.f !== String(f) || canvas2.im !== im) {
+          canvas2.width = pw; canvas2.height = ph; canvas2.dataset.f = f; canvas2.im = im;
+          g2.imageSmoothingQuality = 'high';
+          g2.drawImage(im, 0, 0, pw, ph);
+        }
+        show = true;
+      } else dirty = true;
     }
   }
   if (box.style.clipPath !== clip) box.style.clipPath = clip;
+  if (box2) box2.hidden = !show;
 }
 function cutAt(p) {
   if (p <= CUT || p >= CUT + 1 || !cutEl) return { p };
@@ -1019,6 +1082,8 @@ addEventListener('resize', () => (dirty = true));
     D = await (await fetch('/assets/frames/frames.json', { cache: 'no-cache' })).json();
     lastP = progress();
     placeBox(lastP);
+    // La foto de espera es el primer cuadro: si la página abre más abajo (recargar a mitad del recorrido) no se muestra.
+    if (lastP > 0.02) stage.classList.add('snap');
     loadFrames();
     setStatus(ready());
     stage.classList.add('ready');
@@ -1086,7 +1151,13 @@ lb.addEventListener('close', () => { document.documentElement.style.overflow = '
 $('.lb-close', lb).addEventListener('click', () => lb.close());
 $('.lb-prev', lb).addEventListener('click', () => showPhoto(shown - 1));
 $('.lb-next', lb).addEventListener('click', () => showPhoto(shown + 1));
-lb.addEventListener('click', (e) => { if (e.target === lb) lb.close(); });
+// Cierra al tocar fuera de la foto: el fondo, o fuera de la ventana de colores (su borde no cierra).
+lb.addEventListener('click', (e) => {
+  if (e.target !== lb) return;
+  const r = lb.getBoundingClientRect();
+  const out = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  if (!group.light || out) lb.close();
+});
 lb.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowRight') showPhoto(shown + 1);
   if (e.key === 'ArrowLeft') showPhoto(shown - 1);

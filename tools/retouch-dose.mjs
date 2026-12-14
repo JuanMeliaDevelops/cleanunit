@@ -2,8 +2,9 @@
 // claro con la luz del estudio y mide ~15 px de alto en 4K: en la web casi no se lee. Acá se oscurece y se engrosa
 // apenas, solo en el anillo donde está lo impreso (alrededor del centro de la perilla); la perilla, su aro y el resto
 // del render no se tocan.
-//   node tools/retouch-dose.mjs <display.png de 3840> <salida.png> [GAIN] [BOLD]
-// Con la luz del recorrido lo impreso sale más tenue: ahí van GAIN 3.5 y BOLD 0.35.
+//   node tools/retouch-dose.mjs <display.png de 3840> <salida.png> [GAIN] [BOLD] [MAX]
+// MAX: lo más oscuro que puede quedar, respecto del fondo (0–255). Con un tope gris medio se ve como la serigrafía
+// original; sin tope (o muy alto) queda negro y parece pegado encima. Con la luz del recorrido: 2.6 0 110.
 import sharp from 'sharp';
 
 const [src, out, gainArg, boldArg] = process.argv.slice(2);
@@ -11,7 +12,8 @@ const KNOB = { x: 0.41948, y: 0.65591 }; // centro de la perilla en el cuadro (i
 // Radios del anillo impreso, en fracciones del ancho (medidos en 3840: aro de la perilla hasta r 120, impreso r 130–162).
 const R0 = 128 / 3840, R1 = 166 / 3840, YMAX = 1362 / 2160;
 const GAIN = +gainArg || 2.1; // cuánto más oscuro queda lo impreso respecto del fondo
-const BOLD = boldArg !== undefined ? +boldArg : 0.2; // cuánto se engrosa (mezcla con la versión dilatada 1 px)
+const BOLD = boldArg !== undefined ? +boldArg : 0; // cuánto se engrosa (mezcla con la versión dilatada 1 px)
+const MAX = +process.argv[6] || 110; // tope de oscuridad
 
 const { data, info } = await sharp(src).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
 const { width: W, height: H } = info;
@@ -35,7 +37,7 @@ for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
   // m: lo más oscuro alrededor (engrosa); s: el promedio (une los cortes del trazo fino).
   let m = 0, s = 0;
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const v = dark[(y + j) * w + x + i]; m = Math.max(m, v); s += v; }
-  const d0 = Math.max(dark[y * w + x], s / 9), d = Math.min(bg, (d0 + (m - d0) * BOLD) * GAIN);
+  const d0 = Math.max(dark[y * w + x], s / 9), d = Math.min(bg, MAX, (d0 + (m - d0) * BOLD) * GAIN);
   if (d < 6) continue;
   // Borde suave del anillo, para que no quede un corte.
   const r = Math.hypot(x + x0 - cx, y + y0 - cy), e = Math.min(1, (r - r0) / 3, (r1 - r) / 3, (ymax - y - y0) / 3);

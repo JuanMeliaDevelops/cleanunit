@@ -76,13 +76,18 @@ p { margin: 0; }
   background: radial-gradient(closest-side, rgba(225, 225, 230, .16), rgba(225, 225, 230, .07) 42%, rgba(225, 225, 230, .02) 72%, transparent);
   transform-origin: 50% 50%; will-change: transform;
 }
-.box { position: absolute; left: 0; top: 0; will-change: transform; }
+.box, .box2 { position: absolute; left: 0; top: 0; will-change: transform; }
+.box2 canvas { position: absolute; inset: 0; width: 100%; height: 100%; --mask: linear-gradient(transparent, #000 calc(var(--fade-t, 0) * 14%), #000 calc(100% - var(--fade, 0) * 18%), transparent); -webkit-mask-image: var(--mask); mask-image: var(--mask); }
+.box2[hidden] { display: none; }
 .box canvas, .box .poster { position: absolute; inset: 0; width: 100%; height: 100%; }
 .box canvas { opacity: 0; transition: opacity .8s ease; }
 /* Primeros planos achicados en compu (FIT en views.js): el borde de abajo del cuadro, donde el producto está cortado, se esfuma. */
 .box canvas, .box .poster { --mask: linear-gradient(transparent, #000 calc(var(--fade-t, 0) * 14%), #000 calc(100% - var(--fade, 0) * 18%), transparent); -webkit-mask-image: var(--mask); mask-image: var(--mask); }
 .stage.drawn .box canvas { opacity: 1; }
 .stage.drawn .poster { visibility: hidden; transition: visibility 0s .8s; }
+/* Abrió en otro punto del recorrido: sin foto de espera y sin fundido (serían dos ángulos superpuestos). */
+.stage.snap .poster { visibility: hidden; transition: none; }
+.stage.snap .box canvas { transition: none; }
 .loading { position: absolute; left: 50%; bottom: 36px; width: 120px; height: 1px; background: #2a2a2c; transform: translateX(-50%); overflow: hidden; }
 .loading i { position: absolute; inset: 0; width: 40%; background: var(--ink); animation: load 1.1s ease-in-out infinite; }
 .stage.drawn .loading, .stage.fallback .loading { display: none; }
@@ -190,7 +195,7 @@ p { margin: 0; }
    tapa todo, el producto pasa a la vista de abajo, y al seguir bajando la franja se va y deja ver el render siguiente. */
 /* Franja del 80% de la pantalla: cambia a la vista de abajo cuando su centro pasa el medio; en ese momento las dos
    tiras que quedan a la vista (arriba y abajo) están vacías en las dos vistas, así el cambio no se ve. */
-.cut { height: 80vh; height: 80svh; background: var(--bg); }
+.cut { height: 10vh; height: 10svh; background: var(--bg); }
 .step[data-side='right'] { align-items: flex-end; }
 .step[data-side='right'] > * { width: 380px; max-width: 100%; }
 .step h2 { font-size: clamp(36px, 4vw, 62px); line-height: 1; letter-spacing: -.02em; }
@@ -319,7 +324,7 @@ p { margin: 0; }
 .play:hover { filter: brightness(1.06); }
 
 /* ---------- Detalles: planos macro a sangre, sobre el mismo estudio ---------- */
-.details { padding: clamp(80px, 14vh, 160px) 0 20vh; } /* aire después de la sección clara de colores */
+.details { padding: clamp(80px, 14vh, 160px) 0 8vh; } /* aire después de la sección clara de colores */
 .details .sec-head { padding: 0 var(--pad); max-width: 1500px; margin-left: auto; margin-right: auto; }
 .macros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
 .macros figure { cursor: pointer; position: relative; margin: 0; overflow: hidden; aspect-ratio: 16 / 9; background: radial-gradient(80% 90% at 50% 60%, #1a1a1d, var(--bg) 75%); }
@@ -344,15 +349,22 @@ p { margin: 0; }
 .lightbox .lb-prev { right: calc(var(--pad) + 48px); bottom: 20px; }
 .lightbox .lb-next { right: var(--pad); bottom: 20px; }
 /* Colores: fondo claro como el de su sección. */
-.lightbox.light { background: rgba(242, 242, 240, .98); color: #111; }
+/* Colores: una ventana grande sobre la página (no pantalla completa), clara como su sección. */
+.lightbox.light { width: min(1120px, calc(100vw - 48px)); height: auto; max-height: calc(100dvh - 48px); margin: auto; padding: 64px 28px 76px; border-radius: 12px; background: #f2f2f0; color: #111; box-shadow: 0 30px 80px rgba(0, 0, 0, .45); }
+.lightbox.light::backdrop { background: rgba(8, 8, 9, .72); }
+.lightbox.light img { max-width: 100%; max-height: calc(100dvh - 48px - 140px); }
+.lightbox.light .lb-close { top: 14px; right: 14px; }
+.lightbox.light .lb-prev { right: 62px; bottom: 16px; }
+.lightbox.light .lb-next { right: 14px; bottom: 16px; }
+.lightbox.light .cap { left: 28px; bottom: 28px; }
 .lightbox.light .cap { color: #5d5d5a; }
 .lightbox.light button { background: rgba(255, 255, 255, .8); border-color: #cfcfcb; color: #111; }
 .lightbox.light button:hover { border-color: #111; }
-.lineup li[data-full] { cursor: zoom-in; }
+.lineup li[data-full] { cursor: pointer; }
 
 
 /* ---------- Planos ---------- */
-.dimensions { padding: 18vh var(--pad) 12vh; max-width: 1500px; margin: 0 auto; }
+.dimensions { padding: 10vh var(--pad) 12vh; max-width: 1500px; margin: 0 auto; }
 .dimensions img { width: 100%; margin: 0 auto; }
 .dimensions .note { margin-top: 6vh; font-size: 11px; letter-spacing: .16em; color: var(--soft); }
 
@@ -422,7 +434,7 @@ p { margin: 0; }
   .step h2 { font-size: 34px; }
   .step--hero { min-height: 100vh; min-height: 100svh; align-items: flex-start !important; padding-bottom: 9vh !important; }
   /* El cuadro termina en un fundido, no en un corte. */
-  .box canvas, .box .poster { --mask: linear-gradient(transparent, #000 calc(var(--fade-t, 0) * 14%), #000 78%, transparent); }
+  .box canvas, .box .poster, .box2 canvas { --mask: linear-gradient(transparent, #000 calc(var(--fade-t, 0) * 14%), #000 78%, transparent); }
   .step--hero > * { text-align: left; }
   .step--hero h1 { font-size: 58px; }
   .step--hero .hint { display: none; }

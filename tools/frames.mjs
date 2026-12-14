@@ -156,13 +156,19 @@ if (process.argv[2] === '--press') {
   const BASE = fs.existsSync(path.join(src, 'base.png')) ? 'base' : 'knob-00';
   const base = await raw(BASE);
   const H = base.info.height;
+  // Lo que cambia: bloques de 8×8 donde cambia al menos un tercio de los pixeles. Pixel por pixel, el ruido del render
+  // y el retoque de DOSE agrandaban el recorte hasta la perilla, y al apretar una tecla DOSE volvía a la versión sin retocar.
   const box = (bufs) => {
-    let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    if (!bufs.length) return null;
+    const B = 8, bw = Math.ceil(W / B), bh = Math.ceil(H / B), hits = new Uint16Array(bw * bh);
     for (const b of bufs) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = (y * W + x) * 4;
-      if (Math.abs(b[i] - base.data[i]) + Math.abs(b[i + 1] - base.data[i + 1]) + Math.abs(b[i + 2] - base.data[i + 2]) > 36) {
-        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-      }
+      if (Math.abs(b[i] - base.data[i]) + Math.abs(b[i + 1] - base.data[i + 1]) + Math.abs(b[i + 2] - base.data[i + 2]) > 36) hits[((y / B) | 0) * bw + ((x / B) | 0)]++;
+    }
+    let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
+      if (hits[by * bw + bx] < (B * B * bufs.length) / 3) continue;
+      x0 = Math.min(x0, bx * B); y0 = Math.min(y0, by * B); x1 = Math.max(x1, bx * B + B - 1); y1 = Math.max(y1, by * B + B - 1);
     }
     if (x1 < 0) return null;
     x0 = Math.max(0, x0 - PAD); y0 = Math.max(0, y0 - PAD); x1 = Math.min(W - 1, x1 + PAD); y1 = Math.min(H - 1, y1 + PAD);
