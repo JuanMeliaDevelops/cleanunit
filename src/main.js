@@ -262,7 +262,9 @@ function boxAt(p) {
       // l = borde izquierdo del producto en el cuadro: a su izquierda quedan GAP px para las etiquetas.
       const GAP = 176, [l, r] = f.span, L = Math.max(0, ...duoEls.map((e) => e.getBoundingClientRect().right)) + 16, R = W - 12;
       const w2 = Math.min(w, (R - L - GAP) / (r - l)), h2 = w2 / ASPECT;
-      const x2 = clamp((W - w2) / 2 + shiftAt(p) * W, L + GAP - l * w2, R - r * w2);
+      // Un poco a la derecha del centro (más aire respecto del texto), sin que las etiquetas de la derecha
+      // (≈200 px más allá del producto) se salgan de la pantalla.
+      const x2 = clamp((W - w2) / 2 + shiftAt(p) * W + W * 0.035, L + GAP - l * w2, Math.max(L + GAP - l * w2, R - 200 - r * w2));
       const y2 = y + (h - h2) / 2;
       x = lerp(x, x2, f.sp); y = lerp(y, y2, f.sp); w = lerp(w, w2, f.sp); h = w / ASPECT;
     }
