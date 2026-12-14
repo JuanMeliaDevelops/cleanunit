@@ -405,6 +405,7 @@ function push(from = 'push') {
   act('push');
 }
 function control(name, arg) {
+  pressKey(name, arg);
   if (name === 'gel') selectGel(arg);
   else if (name === 'mode') toggleMode();
   else if (name === 'dose') stepDose(arg);
@@ -435,6 +436,7 @@ const DOSES = { SHORT: 0.15, MEDIUM: 0.45, FULL: 0.9 };
 function hit(action, arg) {
   const h = hotspots.find((x) => x.action === action && (arg == null || x.arg === arg));
   if (!h) return;
+  pressKey(action, arg);
   h.until = performance.now() + 650;
   h.b.classList.remove('hit');
   void h.b.offsetWidth; // vuelve a arrancar la animación
@@ -677,6 +679,67 @@ $$('[data-eject]').forEach((b) => b.addEventListener('click', eject));
 
 sync();
 
+// ---------- Teclas y perilla sobre la foto de arriba ----------
+// Pedazos de un render 4K de la misma cámara (assets/frames/press, tools/frames.mjs --press): cada tecla hundida
+// y la perilla cada 15°. Se dibujan sobre la foto quieta del display: al tocar, la tecla baja y vuelve;
+// al cambiar la dosis, la perilla gira hasta su lugar, para un lado o para el otro.
+const PRESS_MS = [60, 120, 140]; // bajar, quedarse abajo, volver
+const pressAt = {};
+const pressImgs = {};
+const KEY_OF = { gel: (n) => 'key-' + n, mode: () => 'mode', push: () => 'push' };
+let knobShown = null, knobT = 0;
+function pressKey(action, arg) {
+  const k = KEY_OF[action]?.(arg);
+  if (!k) return;
+  pressAt[k] = performance.now();
+  dirty = true;
+}
+function loadPress() {
+  if (loadPress.done || !D.press) return;
+  loadPress.done = true;
+  const files = [...Object.keys(D.press.rects).filter((k) => k !== 'knob'), ...Array.from({ length: D.press.knobN }, (_, i) => 'knob-' + String(i).padStart(2, '0'))];
+  for (const file of files) {
+    const im = new Image();
+    im.decoding = 'async';
+    im.onload = () => { pressImgs[file] = im; dirty = true; };
+    im.src = `/assets/frames/press/${file}.webp${qv()}`;
+  }
+}
+function drawPress(pw, ph) {
+  const R = D.press?.rects;
+  if (!R) return;
+  loadPress();
+  const now = performance.now();
+  const put = (file, r, a) => {
+    const im = pressImgs[file];
+    if (!im || !r || a <= 0) return;
+    g.globalAlpha = Math.min(1, a);
+    g.drawImage(im, r[0] * pw, r[1] * ph, r[2] * pw, r[3] * ph);
+    g.globalAlpha = 1;
+  };
+  const [d, h, u] = PRESS_MS;
+  for (const [k, t0] of Object.entries(pressAt)) {
+    const t = now - t0;
+    if (t > d + h + u) { delete pressAt[k]; dirty = true; continue; }
+    put(k, R[k], t < d ? t / d : t < d + h ? 1 : 1 - (t - d - h) / u);
+    dirty = true;
+  }
+  // La perilla sigue a la dosis (la foto quieta es la dosis media): gira rápido y frena al llegar.
+  const goal = (D.press.knobSign || 1) * 270 * (ui.dose - 0.45);
+  const dt = Math.min(64, now - (knobT || now));
+  knobT = now;
+  if (knobShown === null) knobShown = goal;
+  const diff = goal - knobShown;
+  if (Math.abs(diff) > 0.2) {
+    knobShown += Math.sign(diff) * Math.min(Math.abs(diff), Math.max(Math.abs(diff) * dt / 90, dt * 0.08));
+    dirty = true;
+  } else knobShown = goal;
+  const n = D.press.knobN, st = (((knobShown % 180) + 180) % 180) / D.press.knobStep;
+  const i0 = Math.floor(st), a = st - i0;
+  const name = (i) => 'knob-' + String(i % n).padStart(2, '0');
+  if (i0 % n || a > 0.01) { put(name(i0), R.knob, 1); put(name(i0 + 1), R.knob, a); }
+}
+
 // ---------- Dibujo ----------
 function draw(f, p) {
   const sf = STILL_F.reduce((a, b) => (Math.abs(b - f) < Math.abs(a - f) ? b : a));
@@ -699,6 +762,7 @@ function draw(f, p) {
     g.drawImage(B, 0, 0, pw, ph);
     g.globalAlpha = 1;
   } else g.drawImage(im, 0, 0, pw, ph);
+  if (still && im === still && STILL_AT[sf] === 'display') drawPress(pw, ph);
   stage.classList.add('drawn');
 }
 

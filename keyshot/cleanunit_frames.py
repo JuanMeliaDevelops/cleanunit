@@ -617,7 +617,7 @@ SAMPLES = opt("CU_SAMPLES", SAMPLES, int)
 SHADOWS = opt("CU_SHADOWS", True, lambda v: v not in ("0", "false", "False", ""))   # sombra en el piso (las fotos de color van sin)
 ONLY = [v for v in opt("CU_ONLY", "").split(",") if v]   # MODE = "keys": solo estos planos (ej. "hero")
 
-if MODE in ("test", "frames", "color", "colors", "keys", "macros", "eject"):
+if MODE in ("test", "frames", "color", "colors", "keys", "macros", "eject", "press"):
     studio()
 
 if MODE == "cameras":
@@ -841,6 +841,106 @@ elif MODE == "eject":
                 place(c, w)
             turn(-turned)
             place(PIVOT)
+
+elif MODE == "press":
+    # Vista de arriba (display) en 4K con cada tecla apretada y el knob de DOSE girado: la web recorta
+    # esos pedazos y los pone sobre la foto quieta cuando apretás. Las piezas se mueven solo en esta sesión.
+    # Salida: press/key-1.png, key-2, key-3, push, mode; press/knob-00.png ... knob-11 (de 0 a 165°, cada 15°;
+    # la ranura del knob es simétrica a 180°, así que con medio giro alcanza para cualquier dosis).
+    import luxmath
+    PRESS_MM = opt("CU_PRESS_MM", 1.5, float)
+    KNOB_STEP = opt("CU_KNOB_DEG", 15, int)
+    def vec(c):
+        try:
+            return (c[0], c[1], c[2])
+        except Exception:
+            return (c.x, c.y, c.z)
+    def tr(n, v):
+        n.applyTransform(luxmath.Matrix().makeIdentity().translate(luxmath.Vector(tuple(v))))
+    def effect(n):
+        cols = []
+        for kk in range(3):
+            v = [0.0, 0.0, 0.0]
+            v[kk] = 1.0
+            c0 = vec(n.getCenter())
+            tr(n, v)
+            c1 = vec(n.getCenter())
+            tr(n, [-x for x in v])
+            cols.append([c1[ii] - c0[ii] for ii in range(3)])
+        return cols
+    def solve(cols, d):
+        A = [[cols[c][r] for c in range(3)] for r in range(3)]
+        def det(M):
+            return (M[0][0] * (M[1][1] * M[2][2] - M[1][2] * M[2][1]) - M[0][1] * (M[1][0] * M[2][2] - M[1][2] * M[2][0]) + M[0][2] * (M[1][0] * M[2][1] - M[1][1] * M[2][0]))
+        D = det(A)
+        out = []
+        for c in range(3):
+            M = [row[:] for row in A]
+            for r in range(3):
+                M[r][c] = d[r]
+            out.append(det(M) / D)
+        return out
+    def move_world(n, d):
+        tr(n, solve(effect(n), d))
+    def place(n, target):
+        for _ in range(3):
+            c = vec(n.getCenter())
+            d = [target[i] - c[i] for i in range(3)]
+            if max(abs(x) for x in d) < 0.005:
+                return
+            move_world(n, d)
+    def rot(ax, deg):
+        return luxmath.Matrix().makeIdentity().rotateAroundAxis(luxmath.Vector(tuple(ax)), deg)
+    def ysize(n):
+        b = n.getBoundingBox()
+        return b[1].val()[1] - b[0].val()[1]
+    def spin_axis(n):
+        # Eje propio que coincide con el vertical de la escena: al girar 90° sobre él, la altura no cambia.
+        c, y0, best, err = vec(n.getCenter()), ysize(n), 1, 1e9
+        for k in range(3):
+            ax = [0.0, 0.0, 0.0]
+            ax[k] = 1.0
+            n.applyTransform(rot(ax, 90))
+            e = abs(ysize(n) - y0)
+            n.applyTransform(rot(ax, -90))
+            place(n, c)
+            if e < err:
+                best, err = k, e
+        print("eje del knob", n.getName(), best, "error", round(err, 3))
+        return best
+    cu = [n for n in lux.getSceneTree().find(name="CU-01") if not n.isHidden()][0]
+    kids = {c.getName(): c for c in cu.getChildren()}
+    buttons = {c.getName(): c for c in kids["Buttons (1)"].getChildren()}
+    keys = {"key-1": buttons["Cuerpo1"], "key-2": buttons["Cuerpo2"], "key-3": buttons["Cuerpo3"], "push": buttons["Cuerpo4"], "mode": buttons["Cuerpo5"]}
+    knob = [kids["Cuerpo1"], kids["Cuerpo9"]]   # aro de aluminio con la ranura + centro blanco
+    apply(VIEWS["display"])
+    dest = os.path.join(OUT, "press")
+    for name, k in keys.items():
+        if ONLY and name not in ONLY:
+            continue
+        c = vec(k.getCenter())
+        place(k, (c[0], c[1] - PRESS_MM, c[2]))
+        render(os.path.join(dest, name + ".png"), SAMPLES)
+        place(k, c)
+        print("tecla", name)
+    if not ONLY or "knob" in ONLY:
+        rest = [vec(n.getCenter()) for n in knob]
+        axes = [spin_axis(n) for n in knob]
+        for i, deg in enumerate(range(0, 180, KNOB_STEP)):
+            for n, k, c in zip(knob, axes, rest):
+                ax = [0.0, 0.0, 0.0]
+                ax[k] = 1.0
+                if deg:
+                    n.applyTransform(rot(ax, KNOB_STEP))
+                place(n, c)
+            render(os.path.join(dest, "knob-%02d.png" % i), SAMPLES)
+            print("knob", deg)
+        turned = (180 // KNOB_STEP - 1) * KNOB_STEP
+        for n, k, c in zip(knob, axes, rest):
+            ax = [0.0, 0.0, 0.0]
+            ax[k] = 1.0
+            n.applyTransform(rot(ax, -turned))
+            place(n, c)
 
 elif MODE == "macros":
     for name, c in MACROS.items():

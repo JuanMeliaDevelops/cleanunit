@@ -73,6 +73,64 @@ if (process.argv[2] === '--rest') {
   process.exit(0);
 }
 
+if (process.argv[2] === '--press') {
+  // Teclas y perilla de la vista de arriba (MODE = "press", CU_WIDTH=3840): <carpeta>/press/key-1 … mode y knob-00 … knob-11.
+  // knob-00 es el producto quieto: pasa a ser la foto 4K del display, así los pedazos calzan justo (misma luz y ruido).
+  // De cada estado se recorta solo lo que cambia (con borde difuminado) → assets/frames/press/<nombre>.webp,
+  // y el lugar de cada pedazo (fracciones del cuadro) va a frames.json (press).
+  const src = path.resolve(process.argv[3]);
+  const W = 2880, PAD = 14, FEATHER = 10;
+  const raw = async (f) => (await sharp(path.join(src, f + '.png')).resize(W).ensureAlpha().raw().toBuffer({ resolveWithObject: true }));
+  const base = await raw('knob-00');
+  const H = base.info.height;
+  const box = (bufs) => {
+    let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (const b of bufs) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4;
+      if (Math.abs(b[i] - base.data[i]) + Math.abs(b[i + 1] - base.data[i + 1]) + Math.abs(b[i + 2] - base.data[i + 2]) > 36) {
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+    }
+    if (x1 < 0) return null;
+    x0 = Math.max(0, x0 - PAD); y0 = Math.max(0, y0 - PAD); x1 = Math.min(W - 1, x1 + PAD); y1 = Math.min(H - 1, y1 + PAD);
+    return [x0, y0, x1 - x0 + 1, y1 - y0 + 1];
+  };
+  const patch = async (buf, [x, y, w, h], name) => {
+    const out = Buffer.alloc(w * h * 4);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const s = ((y + j) * W + x + i) * 4, d = (j * w + i) * 4;
+      const e = Math.min(1, Math.min(i, j, w - 1 - i, h - 1 - j) / FEATHER);
+      out[d] = buf[s]; out[d + 1] = buf[s + 1]; out[d + 2] = buf[s + 2]; out[d + 3] = Math.round(buf[s + 3] * e);
+    }
+    await sharp(out, { raw: { width: w, height: h, channels: 4 } }).webp({ quality: 88, alphaQuality: 90, effort: 6 }).toFile(path.join(dest, name + '.webp'));
+  };
+  const dest = path.join(OUT, 'press');
+  fs.rmSync(dest, { recursive: true, force: true });
+  fs.mkdirSync(dest, { recursive: true });
+  const rects = {};
+  for (const k of ['key-1', 'key-2', 'key-3', 'push', 'mode']) {
+    if (!fs.existsSync(path.join(src, k + '.png'))) continue;
+    const b = (await raw(k)).data;
+    const r = box([b]);
+    if (!r) { console.log(k + ': no cambia'); continue; }
+    await patch(b, r, k);
+    rects[k] = r;
+  }
+  const knobs = fs.readdirSync(src).filter((f) => /^knob-\d\d\.png$/.test(f)).sort().map((f) => f.slice(0, -4));
+  const kb = await Promise.all(knobs.map(async (k) => (await raw(k)).data));
+  const kr = box(kb.slice(1));
+  if (kr) { await Promise.all(kb.map((b, i) => patch(b, kr, knobs[i]))); rects.knob = kr; }
+  await sharp(path.join(src, 'knob-00.png')).resize(W).webp({ quality: 86, alphaQuality: 75, effort: 6 }).toFile(path.join(OUT, 'still', 'display.webp'));
+  const f = path.join(OUT, 'frames.json');
+  const j = JSON.parse(fs.readFileSync(f, 'utf8'));
+  const frac = ([x, y, w, h]) => [x / W, y / H, w / W, h / H].map((v) => +v.toFixed(5));
+  j.press = { rects: Object.fromEntries(Object.entries(rects).map(([k, r]) => [k, frac(r)])), knobN: knobs.length, knobStep: 180 / knobs.length, knobSign: j.press?.knobSign ?? 1 };
+  fs.writeFileSync(f, JSON.stringify(j));
+  console.log('press:', Object.keys(rects).join(' '), `${kbOf(dest)} KB`);
+  bump();
+  process.exit(0);
+}
+
 if (process.argv[2] === '--keys') {
   // Planos 4K (MODE = "keys", CU_WIDTH=3840) → assets/frames/still/<plano>.webp de 2880: la web los muestra
   // cuando el scroll se frena en cada plano, para que se lean las marcas chicas del producto.
