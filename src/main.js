@@ -444,7 +444,7 @@ function placeDisplay(f) {
   if (!booted && bootAt && performance.now() >= bootAt && vis > 0.4 && stageVisible) {
     booted = true;
     disp.classList.remove('off');
-    if (lastP < WAKE_P) park(); else act('power');
+    if (lastP < WAKE_P) park(); else act('power', true);
   }
   if (!booted && bootAt) dirty = true;
   if (!playing) return;
@@ -506,7 +506,7 @@ const cueText = (t) => (playing !== 'push' ? t : t === 'PUSH' && via === 'sensor
 const setStatus = (t) => { statusEl.querySelector('b').textContent = t; };
 // Cada marca del clip suena una sola vez: se lleva la cuenta por número de marca, no por el texto
 // (antes, tocar una tecla mientras dispensaba cambiaba el texto y el sonido se repetía encima).
-let cueI = -1, fresh = false;
+let cueI = -1, fresh = false, quietClip = false;
 // Mensaje corto y vuelta al estado de reposo.
 function flash(text) {
   setStatus(text);
@@ -587,6 +587,7 @@ function act(name, quiet) {
   if (name === 'full' && playing === 'full') return stopClip();
   parked = false;
   playing = name;
+  quietClip = !!quiet; // el encendido automático (al entrar y al scrollear) no suena: no se entendía de dónde venía
   fresh = true; // hasta que cargue el clip nuevo, el tiempo del video es el del anterior
   action.src = (name === 'full' ? '/assets/video/interface-full.mp4' : `/assets/video/clips/${name}.mp4`) + qv();
   action.play().catch(() => {});
@@ -598,7 +599,7 @@ function act(name, quiet) {
   cueI = 0;
   const t = cueText(CLIPS[name][0][1]);
   setStatus(t);
-  if (!quiet) cueSound(t);
+  if (!quietClip) cueSound(t);
   sync();
   dirty = true;
 }
@@ -645,7 +646,7 @@ action.addEventListener('timeupdate', () => {
     cueI = i;
     const t = cueText(cues[i][1]);
     setStatus(t);
-    cueSound(t);
+    if (!quietClip) cueSound(t);
     if (playing === 'full') demoCue(t);
   }
 });
