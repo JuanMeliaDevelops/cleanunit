@@ -1017,6 +1017,7 @@ function draw(f, p) {
 
 // El recorrido sigue al scroll con una inercia corta: en el celular el scroll llega a saltos y así el giro queda continuo.
 let shownP = null, lastT = 0, settled = false;
+let ret = null; // vuelta de la rueda a I al salir de su vista: { p, until }
 // De 03 (atrás) a 04 (abajo) no hay cambio de perspectiva: una franja del color del fondo (.cut) sube con el scroll
 // y tapa el producto; cuando su mitad pasa la mitad de la pantalla (está tapando todo) el producto ya está en la vista
 // de abajo, y la franja se va dejándolo ver. Los cuadros del medio no se usan ni se bajan.
@@ -1104,7 +1105,21 @@ function update() {
   else dirty = true;
   settled = shownP === target;
   const cut = cutAt(shownP);
-  const p = cut.p;
+  let p = cut.p;
+  // Al dejar la vista de la rueda (costado o atrás) con algo distinto de como viene: el producto se queda en esa
+  // vista, termina lo que estaba pasando (giro, cápsula), la rueda vuelve a I a la vista y recién ahí sigue el recorrido.
+  if (!ret && !playing && (wq || wheel !== 1)) {
+    const v = EJ_VIEWS.find((v) => Math.round(frameOf(lastP)) === KEYF[pOf(v)]);
+    if (v && p !== pOf(v)) ret = { p: pOf(v), until: 0 };
+  }
+  if (ret) {
+    p = ret.p;
+    shownP = ret.p;
+    dirty = true;
+    if (!wq && wheel !== 1) { lastP = p; Object.assign(ui, { gel: 1 }); selAt = null; sync(); }
+    else if (!wq && !ret.until) ret.until = now + 250; // un momento quieta en I antes de seguir
+    else if (!wq && now >= ret.until) ret = null;
+  }
   lastP = p;
   const f = clamp(Math.round(frameOf(p)), 0, D.frames - 1);
   keepDecoded(f);
@@ -1153,7 +1168,7 @@ addEventListener('resize', () => (dirty = true));
     loadFrames();
     setStatus(ready());
     stage.classList.add('ready');
-    if (location.search.includes('debug')) window.__cu = { update, progress, D, bmps, blobs, ejImgs, wheelImage, act, control, ui, level, sounds, hd, dbg: () => ({ settled, shownP, rectW: rect.w, mobile: isMobile(), hdOK: wantsHD() }), goto: (i) => steps[i].scrollIntoView({ block: 'center' }) };
+    if (location.search.includes('debug')) window.__cu = { update, progress, D, bmps, blobs, ejImgs, wheelImage, act, control, ui, level, sounds, hd, dbg: () => ({ settled, shownP, lastP, rectW: rect.w, mobile: isMobile(), hdOK: wantsHD(), ret, wheel, playing, wq: !!wq }), goto: (i) => steps[i].scrollIntoView({ block: 'center' }) };
     requestAnimationFrame(frame);
   } catch (err) {
     console.error(err);
