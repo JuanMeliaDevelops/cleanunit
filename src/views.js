@@ -13,7 +13,8 @@ export const FPT = 48; // cuadros por transición entre dos planos
 // En la web: fx = centro del producto en el cuadro (0..1, medido sobre los cuadros; centra el producto en el celular),
 // pool = charco de luz detrás del producto [x, y, radio] en fracciones del cuadro.
 export const VIEWS = {
-  hero:    { az: -28, el: 9,   d: 0.6,  t: [0.068, 0.122, -0.01], fov: 34, fx: 0.4, pool: [0.37, 0.84, 0.42] },
+  // Hero: 3/4 desde el lado de la rueda y un poco de arriba (se ven el panel, el PUSH naranja, la rueda y el perfil en C).
+  hero:    { az: 40,  el: 18,  d: 0.58, t: [0.02, 0.117, 0],       fov: 30, fx: 0.46, pool: [0.46, 0.8, 0.42] },
   side:    { az: 104, el: 10,  d: 0.19, t: [0.06, 0.185, 0.005],   fov: 30, fx: 0.62, pool: [0.62, 0.5, 0.45] },
   back:    { az: 146, el: 22,  d: 0.56, t: [0.02, 0.15, -0.02],   fov: 30, fx: 0.6, mfx: 0.55, pool: [0.6, 0.74, 0.4] },
   rear:    { az: 204, el: 16,  d: 0.15, t: [-0.025, 0.016, -0.058], fov: 30, fx: 0.64, pool: [0.64, 0.62, 0.45] },
@@ -31,7 +32,7 @@ for (const v of Object.values(VIEWS)) v.mfx ??= v.fx;
 // Paradas del recorrido que no son un plano (el texto frena entre dos vistas): también llevan foto 4K.
 export const STOPS = { touch: 0.5 };
 
-export const SHIFT = [[0, 0], [0.5, 0.14], [1, 0], [4, 0], [5, 0.3], [6, 0.04], [7, 0.08]];
+export const SHIFT = [[0, 0.16], [0.5, 0.14], [1, 0], [4, 0], [5, 0.3], [6, 0.04], [7, 0.08]];
 
 // Planos macro para la sección de detalles (fotos sueltas, 16:9). Mismo formato que VIEWS.
 export const MACROS = {
@@ -90,15 +91,24 @@ export const CALLOUTS = {
     // DOSE impreso en el panel casi no se lee desde arriba (el reflejo lo lava): etiqueta propia, como en la vista en perspectiva.
     // La etiqueta tapa justo la palabra DOSE impresa arriba de la perilla.
     { text: 'DOSE', from: ['dose'], to: [0.42, 0.591], pill: true },
-    // Lo de la izquierda del display arriba, sobre el borde blanco y con aire debajo del menú;
-    // lo de la derecha en una columna al costado del producto.
-    { text: 'STATUS LED', from: ['led'], to: [0.39, 0.155], pill: true },
-    { text: 'DOSE REGULATOR', from: ['doseBar'], to: [0.52, 0.155], pill: true },
-    { text: 'DISPENSE ANIMATION', from: ['moo'], to: [0.885, 0.155], pill: true },
-    { text: 'SELECTED GEL', from: ['gel'], to: [0.885, 0.255], pill: true },
-    { text: 'EMPTY GEL', from: ['empty'], to: [0.885, 0.355], pill: true, small: true },
-    { text: 'GEL LEVEL', from: ['level'], to: [0.885, 0.455], pill: true, small: true },
+    { text: 'STATUS LED', from: ['led'], to: [0.385, 0.09], pill: true },
+    { text: 'DOSE REGULATOR', from: ['doseBar'], to: [0.51, 0.09], pill: true },
+    { text: 'DISPENSE ANIMATION', from: ['moo'], to: [0.68, 0.1], pill: true },
+    { text: 'SELECTED GEL', from: ['gel'], to: [0.9, 0.18], pill: true },
+    { text: 'EMPTY GEL', from: ['empty'], to: [0.9, 0.32], pill: true, small: true },
+    { text: 'GEL LEVEL', from: ['level'], to: [0.9, 0.46], pill: true, small: true },
   ],
+};
+
+// En 07 (see it in action, el panel visto de cerca) las etiquetas del display se acomodan afuera de la pantalla:
+// arriba, sobre el borde blanco, separadas; nivel y vacío abajo de la pantalla. Al llegar a 07 se deslizan hasta acá.
+export const ACTION_TO = {
+  'STATUS LED': [0.4, 0.163],
+  'DOSE REGULATOR': [0.5, 0.163],
+  'DISPENSE ANIMATION': [0.62, 0.163],
+  'SELECTED GEL': [0.745, 0.163],
+  'EMPTY GEL': [0.655, 0.537],
+  'GEL LEVEL': [0.76, 0.537],
 };
 
 // Teclas que se pueden tocar en el producto (vistas panel y display).

@@ -146,8 +146,8 @@ def studio():
         return
     env = lux.getActiveEnvironment()
     env.setLightingEnvironment(STUDIO)
-    env.setBrightness(1.0)
-    env.setRotation(0.0)
+    env.setBrightness(opt("CU_ENV_BRIGHT", 1.0, float))   # otra luz para una foto puntual (por ejemplo, que se lea lo impreso)
+    env.setRotation(opt("CU_ENV_ROT", 0.0, float))
     env.setBackgroundColor((0.0, 0.0, 0.0))
     env.setGroundShadows(SHADOWS)
     env.setOcclusionGroundShadows(SHADOWS)
@@ -186,6 +186,8 @@ def body_color(hexcode):
 SAMPLES = opt("CU_SAMPLES", SAMPLES, int)
 SHADOWS = opt("CU_SHADOWS", True, lambda v: v not in ("0", "false", "False", ""))   # sombra en el piso (las fotos de color van sin)
 ONLY = [v for v in opt("CU_ONLY", "").split(",") if v]   # MODE = "keys": solo estos planos (ej. "hero")
+import json
+VIEWS.update(json.loads(opt("CU_CAMS", "{}")))   # cámaras de prueba {nombre: [px,py,pz,tx,ty,tz,fov]} (MODE = "keys" con CU_ONLY)
 
 if MODE in ("test", "frames", "color", "colors", "keys", "macros", "eject", "press"):
     studio()
@@ -415,11 +417,13 @@ elif MODE == "eject":
 elif MODE == "press":
     # Vista de arriba (display) en 4K con cada tecla apretada y el knob de DOSE girado: la web recorta
     # esos pedazos y los pone sobre la foto quieta cuando apretás. Las piezas se mueven solo en esta sesión.
-    # Salida: press/key-1.png, key-2, key-3, push, mode; press/knob-00.png ... knob-11 (de 0 a 165°, cada 15°;
-    # la ranura del knob es simétrica a 180°, así que con medio giro alcanza para cualquier dosis).
+    # Salida: press/key-1.png, key-2, key-3, push, mode; press/knob-00.png ... (la perilla, solo la pieza que sobresale,
+    # girada de 0 a CU_KNOB_RANGE grados cada CU_KNOB_DEG, en sentido horario visto desde arriba; el moleteado se repite,
+    # así que con un tramo que sea múltiplo del paso de los dientes alcanza para cualquier dosis).
     import luxmath
     PRESS_MM = opt("CU_PRESS_MM", 1.5, float)
-    KNOB_STEP = opt("CU_KNOB_DEG", 15, int)
+    KNOB_STEP = opt("CU_KNOB_DEG", 1.5, float)
+    KNOB_RANGE = opt("CU_KNOB_RANGE", 30.0, float)
     def vec(c):
         try:
             return (c[0], c[1], c[2])
@@ -461,23 +465,13 @@ elif MODE == "press":
             move_world(n, d)
     def rot(ax, deg):
         return luxmath.Matrix().makeIdentity().rotateAroundAxis(luxmath.Vector(tuple(ax)), deg)
-    def ysize(n):
-        b = n.getBoundingBox()
-        return b[1].val()[1] - b[0].val()[1]
     def spin_axis(n):
-        # Eje propio que coincide con el vertical de la escena: al girar 90° sobre él, la altura no cambia.
-        c, y0, best, err = vec(n.getCenter()), ysize(n), 1, 1e9
-        for k in range(3):
-            ax = [0.0, 0.0, 0.0]
-            ax[k] = 1.0
-            n.applyTransform(rot(ax, 90))
-            e = abs(ysize(n) - y0)
-            n.applyTransform(rot(ax, -90))
-            place(n, c)
-            if e < err:
-                best, err = k, e
-        print("eje del knob", n.getName(), best, "error", round(err, 3))
-        return best
+        # Eje propio de la pieza que apunta al vertical de la escena: el que, al mover la pieza sobre él, más la sube.
+        # Devuelve (eje, signo): girar +grados*signo sobre ese eje es antihorario visto desde arriba.
+        cols = effect(n)
+        k = max(range(3), key=lambda i: abs(cols[i][1]))
+        print("eje del knob", n.getName(), k, [round(x, 3) for x in cols[k]])
+        return k, (1.0 if cols[k][1] > 0 else -1.0)
     cu = [n for n in lux.getSceneTree().find(name="CU-01") if not n.isHidden()][0]
     kids = {c.getName(): c for c in cu.getChildren()}
     buttons = {c.getName(): c for c in kids["Buttons (1)"].getChildren()}
@@ -496,21 +490,36 @@ elif MODE == "press":
     if not ONLY or "knob" in ONLY:
         rest = [vec(n.getCenter()) for n in knob]
         axes = [spin_axis(n) for n in knob]
-        for i, deg in enumerate(range(0, 180, KNOB_STEP)):
-            for n, k, c in zip(knob, axes, rest):
+        steps = int(round(KNOB_RANGE / KNOB_STEP))
+        def spin(deg):
+            # Horario visto desde arriba = antihorario negativo.
+            for n, (k, sg), c in zip(knob, axes, rest):
                 ax = [0.0, 0.0, 0.0]
                 ax[k] = 1.0
-                if deg:
-                    n.applyTransform(rot(ax, KNOB_STEP))
+                n.applyTransform(rot(ax, -deg * sg))
                 place(n, c)
+        for i in range(steps):
+            if i:
+                spin(KNOB_STEP)
             render(os.path.join(dest, "knob-%02d.png" % i), SAMPLES)
-            print("knob", deg)
-        turned = (180 // KNOB_STEP - 1) * KNOB_STEP
-        for n, k, c in zip(knob, axes, rest):
-            ax = [0.0, 0.0, 0.0]
-            ax[k] = 1.0
-            n.applyTransform(rot(ax, -turned))
-            place(n, c)
+            print("knob", i * KNOB_STEP)
+        spin(-(steps - 1) * KNOB_STEP)
+    if ONLY and "power" in ONLY:
+        # Easter egg de 03 (rear): la llave de encendido se desliza. Vista rear, la llave corrida de 0 a CU_POWER_MM
+        # sobre el eje del mundo CU_POWER_AXIS (0 x, 1 y, 2 z) en CU_POWER_N cuadros: power/power-00.png ...
+        pw = kids["Power button"]
+        ax = opt("CU_POWER_AXIS", 0, int)
+        mm = opt("CU_POWER_MM", 4.0, float)
+        nn = opt("CU_POWER_N", 2, int)
+        apply(VIEWS["rear"])
+        c = vec(pw.getCenter())
+        for i in range(nn):
+            t = list(c)
+            t[ax] += mm * i / max(nn - 1, 1)
+            place(pw, tuple(t))
+            render(os.path.join(dest, "power-%02d.png" % i), SAMPLES)
+            print("power", i)
+        place(pw, c)
 
 elif MODE == "macros":
     for name, c in MACROS.items():

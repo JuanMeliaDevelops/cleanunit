@@ -108,7 +108,7 @@ p { margin: 0; }
 .disp .action { opacity: 0; transition: opacity .25s; clip-path: inset(0 25% 0 25%); filter: hue-rotate(var(--hue, 0deg)); }
 .disp.acting .action { opacity: 1; }
 .disp.full .action { clip-path: none; filter: none; }
-.disp.full .ui { opacity: 0; }
+.disp.full .ui, .disp.off .ui { opacity: 0; }
 
 /* Teclas que se pueden tocar sobre el producto. */
 .hots { position: absolute; inset: 0; pointer-events: none; }
@@ -122,17 +122,21 @@ p { margin: 0; }
 .hot::after { content: ''; position: absolute; inset: -2px; border-radius: 6px; border: 1.5px solid var(--orange); opacity: 0; transition: opacity .18s; }
 .hot:hover::after, .hot:focus-visible::after { opacity: 1; }
 /* Demo completa: la tecla que se aprieta en el video se ilumina y se hunde un poco. */
-.hot.hit { animation: hit .65s ease-out; }
-.hot.hit::after { opacity: 1; background: rgba(236, 91, 37, .28); }
-@keyframes hit { 0% { scale: .9; } 30% { scale: 1.06; } 100% { scale: 1; } }
+/* En la demo la tecla que se aprieta solo se tiñe (sin saltar); la tecla del render baja y sube. */
+.hot.hit::after { opacity: 1; background: rgba(236, 91, 37, .28); transition: opacity .1s; }
 .hot:hover::before, .hot:focus-visible::before { animation: none; }
 /* Perilla de dosis: un anillo más grande con una marca que gira con la dosis; se arrastra para los costados. */
+/* Llave de encendido (easter egg): no se marca hasta pasar el mouse. */
+.hot.power { cursor: pointer; }
+.hot.power::before { animation: none; opacity: 0; transition: opacity .18s; }
+.hot.power:hover::before, .hot.power:focus-visible::before { opacity: 1; }
 .hot.knob { left: -24px; top: -24px; width: 48px; height: 48px; touch-action: none; cursor: ew-resize; }
 /* --r = diámetro de la perilla en pantalla (lo pone main.js); el botón sigue siendo de 48 px para el dedo. */
-.hot.knob::before { right: auto; top: auto; inset: calc((48px - var(--r, 44px)) / 2); width: auto; height: auto; background: none; border: 1.5px solid rgba(236, 91, 37, .7); animation: none; }
+.hot.knob::before { right: auto; top: auto; inset: calc((48px - var(--r, 44px)) / 2); width: auto; height: auto; background: none; border: 1px solid rgba(236, 91, 37, .55); animation: none; }
 .hot.knob::after { border-radius: 50%; inset: calc((48px - var(--r, 44px)) / 2 - 3px); }
-.hot.knob i { position: absolute; inset: calc((48px - var(--r, 44px)) / 2); transform: rotate(var(--a, 0deg)); transition: transform .18s cubic-bezier(.3, 1.4, .6, 1); pointer-events: none; }
-.hot.knob i::before { content: ''; position: absolute; left: 50%; top: 3px; width: 3px; height: calc(var(--r, 44px) * .2); margin-left: -1.5px; border-radius: 2px; background: var(--orange); }
+.hot.knob i { position: absolute; inset: calc((48px - var(--r, 44px)) / 2); transform: rotate(var(--a, 0deg)); transition: transform .3s cubic-bezier(.25, .8, .3, 1); pointer-events: none; }
+/* La marca de la dosis va por afuera del aro: la perilla queda a la vista. */
+.hot.knob i::before { content: ''; position: absolute; left: 50%; top: -7px; width: 2px; height: 6px; margin-left: -1px; border-radius: 1px; background: var(--orange); }
 /* Lucecita del gel elegido: un punto naranja tenue con un halo suave, sobre la tecla. */
 .gled {
   position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; border-radius: 50%; pointer-events: none; opacity: 0;
@@ -178,6 +182,9 @@ p { margin: 0; }
 /* En compu el texto entra más (TE deja aire a los costados); el celular tiene su propio armado abajo. */
 @media (min-width: 760px) and (min-aspect-ratio: 9/10) { :root { --edge: max(clamp(40px, 7vw, 150px), calc((100vw - 1480px) / 2)); } }
 .step > * { pointer-events: auto; max-width: 380px; }
+/* Corte entre 03 (atrás) y 04 (abajo): una franja del color del fondo sube con el scroll y tapa el producto; mientras
+   tapa todo, el producto pasa a la vista de abajo, y al seguir bajando la franja se va y deja ver el render siguiente. */
+.cut { height: 130vh; height: 130svh; background: var(--bg); }
 .step[data-side='right'] { align-items: flex-end; }
 .step[data-side='right'] > * { width: 380px; max-width: 100%; }
 .step h2 { font-size: clamp(36px, 4vw, 62px); line-height: 1; letter-spacing: -.02em; }
@@ -208,7 +215,7 @@ p { margin: 0; }
 .step .play { position: static; }
 
 .step--hero { min-height: 100vh; min-height: 100svh; justify-content: center; }
-.step--hero > * { width: auto !important; max-width: none; text-align: right; }
+.step--hero > * { width: auto !important; max-width: none; text-align: left; }
 .step--hero h1 { font-size: clamp(52px, 5.6vw, 112px); line-height: .9; letter-spacing: -.035em; }
 .step--hero h1 span { color: var(--orange); }
 .step--hero .kicker { font-size: clamp(16px, 1.4vw, 21px) !important; color: var(--ink) !important; max-width: none !important; }
@@ -449,8 +456,8 @@ p { margin: 0; }
   .reveal { opacity: 1; transform: none; transition: none; }
 }
 
-/* Ícono del producto junto al nombre, en línea fina (como los íconos de producto de TE). El punto es la tecla PUSH. */
+/* Ícono del producto junto al nombre, en línea fina (como los íconos de producto de TE). Todo blanco, igual que el favicon. */
 .wordmark { display: inline-flex; align-items: center; gap: 12px; }
 .wordmark .glyph { width: 20px; height: 24px; flex: none; }
 .wordmark .glyph path { fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linejoin: round; }
-.wordmark .glyph circle { fill: var(--orange); }
+.wordmark .glyph circle { fill: currentColor; }

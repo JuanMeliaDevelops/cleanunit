@@ -1,7 +1,7 @@
 // Recorrido por scroll con cuadros renderizados en KeyShot (fondo transparente, 16:9, a pantalla completa):
 // el scroll elige el cuadro, detrás va un charco de luz que sigue al producto, las flechas salen de la posición
 // guardada de cada pieza y el video de la interfaz se apoya sobre el display. Las teclas disparan cada animación.
-import { VIEWS, ORDER, FPT, KEYF, frameOf, ASPECT, CALLOUTS, HOTSPOTS, SHIFT, STOPS } from './views.js';
+import { VIEWS, ORDER, FPT, KEYF, frameOf, ASPECT, CALLOUTS, HOTSPOTS, SHIFT, STOPS, ACTION_TO } from './views.js';
 import { sounds, cueSound, startMusic, stopMusic, musicOn, level } from './sound.js';
 import { mountDisplay, render as renderUI, state as ui, doseName, cost } from './display.js';
 
@@ -21,6 +21,7 @@ const svg = $('.box .callouts svg');
 const labelsEl = $('.box .callouts .labels');
 const disp = $('.box .disp');
 const action = $('.disp .action');
+const actionEl = $('#action'); // la sección 07 (see it in action)
 const statusEl = $('.stage .status');
 const steps = $$('.step[data-p]');
 const stepP = steps.map((s) => +s.dataset.p);
@@ -58,7 +59,7 @@ async function loadFrames() {
   const n = D.frames;
   // Primero los planos, después el resto, de cerca a lejos del punto actual.
   const cur = Math.round(frameOf(lastP));
-  const order = [...Array(n).keys()].sort((a, b) => KEYF.includes(b) - KEYF.includes(a) || Math.abs(a - cur) - Math.abs(b - cur));
+  const order = [...Array(n).keys()].filter((f) => !inCut(f)).sort((a, b) => KEYF.includes(b) - KEYF.includes(a) || Math.abs(a - cur) - Math.abs(b - cur));
   let i = 0;
   const next = async () => {
     while (i < order.length) {
@@ -175,7 +176,9 @@ function duoTop() {
   for (const e of duoEls) { const r = e.getBoundingClientRect(); if (r.height) t = Math.min(t, r.top + 2 * Math.max(0, -bodyTop)); }
   return t;
 }
-// Controles y display en compu: se acerca al panel (display + teclas), sin la base, entre el texto y el borde derecho.
+// Cuánto se llegó a 07 (see it in action), en compu: 0 en 06, 1 con 07 en pantalla.
+const actionT = () => (isMobile() ? 0 : ease(clamp((innerHeight * 0.95 - actionEl.getBoundingClientRect().top) / (innerHeight * 0.5))));
+// 07 en compu: se acerca al panel (display + teclas), sin la base, entre el texto y el borde derecho.
 // Bordes del panel en la foto de arriba (fracciones del cuadro), medidos en still/display.webp.
 const PANEL = { x0: 0.35, x1: 0.8, y0: 0.11, y1: 0.835 };
 function placeBox(p) {
@@ -197,7 +200,7 @@ function placeBox(p) {
     h = w / ASPECT;
     x = (W - w) / 2 + shiftAt(p) * W; // el producto se corre al lado libre del texto (SHIFT en views.js)
     y = (H - h) / 2;
-    const t = ease(clamp(1 - Math.abs(p - pOf('display'))));
+    const t = ease(clamp(1 - Math.abs(p - pOf('display')))) * actionT();
     if (t > 0) {
       const fl = W * 0.37, fr = W - 16, ft = 64, fb = H - 8;
       const z = Math.max(1, Math.min((fb - ft) / ((PANEL.y1 - PANEL.y0) * h), (fr - fl) / ((PANEL.x1 - PANEL.x0) * w)));
@@ -264,8 +267,12 @@ function drawCallouts(p, f) {
   const pad = 14;
   const vx0 = -rect.x + pad, vx1 = -rect.x + innerWidth - pad;
   const vy0 = Math.max(-rect.y + 64, pad), vy1 = Math.min(-rect.y + innerHeight, h) - pad;
+  // Cuánto se llegó a 07 (en compu): las etiquetas del display van de su lugar en 06 al de 07.
+  const ta = actionT();
   for (const c of callouts) {
     const o = playing === 'full' ? 0 : clamp(1 - Math.abs(p - c.k) * 5);
+    const at = ta && c.k === pOf('display') && ACTION_TO[c.text];
+    const to = at ? [lerp(c.to[0], at[0], ta), lerp(c.to[1], at[1], ta)] : c.to;
     c.label.style.opacity = o;
     c.path.style.opacity = o;
     c.dots.forEach((d) => (d.style.opacity = o));
@@ -274,8 +281,8 @@ function drawCallouts(p, f) {
     if (c.small && isMobile()) { c.label.style.opacity = 0; c.path.style.opacity = 0; c.dots.forEach((d) => (d.style.opacity = 0)); continue; }
     const pts = c.from.map((n) => anchorAt(n, f));
     const lw = c.label.offsetWidth, lh = c.label.offsetHeight;
-    let lx = clamp(c.to[0] * w, vx0 + lw / 2, vx1 - lw / 2);
-    let ly = clamp(c.to[1] * h, vy0 + lh / 2, vy1 - lh / 2);
+    let lx = clamp(to[0] * w, vx0 + lw / 2, vx1 - lw / 2);
+    let ly = clamp(to[1] * h, vy0 + lh / 2, vy1 - lh / 2);
     // Si cae sobre un texto, se corre a la derecha del texto o, si ahí no entra, abajo; si tampoco, no se muestra.
     const m = 12;
     const hitAt = (x, y) => {
@@ -335,12 +342,18 @@ function placeDisplay(f) {
   disp.style.transform = quadMatrix(q, 830, 300);
   const vis = D.vis[f];
   disp.style.opacity = vis;
+  // Arranca apagado: cuando el producto ya está en pantalla, un momento después se prende solo (animación de encendido).
+  if (!booted && bootAt && performance.now() >= bootAt && vis > 0.4 && stageVisible) { booted = true; disp.classList.remove('off'); act('power'); }
+  if (!booted && bootAt) dirty = true;
   if (!playing) return;
   const want = vis > 0 && stageVisible;
   if (want && action.paused && !action.ended) action.play().catch(() => {});
   if (!want && !action.paused) action.pause();
 }
 mountDisplay(disp);
+const BOOT_MS = 1200; // cuánto espera, con el producto ya dibujado, para prenderse
+let booted = false, bootAt = 0;
+disp.classList.add('off');
 
 // ---------- Teclas: cambian el display y lo dejan así; arriba se lee qué pasa ----------
 // Los videos quedan para lo que es animación: encender, dispensar (la vaca) y la cápsula vacía.
@@ -428,6 +441,7 @@ function push(from = 'push') {
 }
 function control(name, arg) {
   pressKey(name, arg);
+  if (!booted) { booted = true; disp.classList.remove('off'); }
   if (name === 'gel') selectGel(arg);
   else if (name === 'mode') toggleMode();
   else if (name === 'dose') stepDose(arg);
@@ -549,17 +563,18 @@ const hotspots = HOTSPOTS.map((h) => {
   return { ...h, b };
 });
 function placeHotspots(p, f) {
-  // Durante la demo completa no hay nada que tocar: las marcas se van y se lee todo el panel.
+  // Durante la demo completa las marcas quedan quietas, como siempre: la que se aprieta en el video se tiñe un momento
+  // y la tecla del render baja y sube.
   // Las teclas se tocan solo desde arriba (display): ahí se ven derechas y las marcas calzan con cada tecla.
   // En el panel (en perspectiva) solo quedan las lucecitas del gel elegido.
-  const o = playing === 'full' ? 0 : clamp(1 - Math.abs(p - pOf('display')) * 5);
+  const o = clamp(1 - Math.abs(p - pOf('display')) * 5);
   ledO = Math.max(clamp(1 - Math.abs(p - pOf('panel')) * 5), clamp(1 - Math.abs(p - pOf('display')) * 5));
   // El aro de la perilla sigue el tamaño de la perilla en el cuadro (se mide con la distancia entre teclas).
   const k1 = anchorAt('key1', f), k2 = anchorAt('key2', f);
   const sp = Math.hypot(k1[0] - k2[0], k1[1] - k2[1]);
   // Medido en la foto de arriba (ajuste de círculo sobre el moleteado): la perilla, el círculo chico dentro del dial,
   // mide 0,6 de la distancia entre teclas y su centro queda 0,066 de esa distancia más abajo que el ancla.
-  knob.style.setProperty('--r', clamp(sp * 0.6, 18, 140).toFixed(1) + 'px');
+  knob.style.setProperty('--r', clamp(sp * 0.6 + 10, 18, 150).toFixed(1) + 'px'); // un poco más grande que la perilla: no la tapa
   for (const h of hotspots) {
     const [x, y0] = anchorAt(h.anchor, f);
     const y = h.action === 'dose' ? y0 + sp * 0.066 : y0;
@@ -599,18 +614,20 @@ function placeLeds(f) {
 // Rueda de expulsión con I, II y III. Elegir un gel gira la rueda hasta ese número (select); "eject" la aprieta
 // (press) y, visto desde atrás (03), sube esa cápsula y la vuelve a bajar después de un rato (swap).
 // Cuadros de KeyShot (assets/frames/eject): <vista>-c<n>-NN.webp. Cada c<n> arranca en I y gira hasta n
-// (3 cuadros por cuarto de vuelta, con aceleración: c3-03 es justo II), sigue con 2 de apretado y, atrás, 11 de la cápsula.
+// (10 cuadros por cuarto de vuelta, con aceleración: c3-10 es justo II; se pasan a ~30 por segundo, como un video),
+// sigue con 4 de apretado y, atrás, 11 de la cápsula.
 // En reposo en II o III hay foto 4K propia (still/<vista>-w<n>.webp).
 const ROMAN = ['I', 'II', 'III'];
-const KNOB_STEP = 3, KNOB_PUSH = 2, CAP_N = 11;
+const KNOB_STEP = 10, KNOB_PUSH = 4, CAP_N = 11;
 const EJ_VIEWS = ['side', 'back'];
 const seqN = (view, n) => KNOB_STEP * (n - 1) + KNOB_PUSH + (view === 'back' ? CAP_N : 0);
 const GEL_NAMES = ['FRESH', 'CITRUS', 'ROSE'];
 // Cuadros de a..b de la secuencia c<n>; el 0 es la rueda en I (el cuadro del recorrido).
 const run = (n, a, b) => { const out = []; for (let i = a; a <= b ? i <= b : i >= b; i += a <= b ? 1 : -1) out.push(i ? [n, i] : null); return out; };
-const REST = [null, null, [2, 3], [3, 6]];
-const TURNS = { '1-2': run(2, 1, 3), '1-3': run(3, 1, 6), '2-3': run(3, 4, 6), '2-1': run(2, 2, 0), '3-1': run(3, 5, 0), '3-2': run(3, 5, 3) };
-const T_TURN = 110, T_PUSH = 90, T_OUT = 520, T_HOLD = 2400, T_IN = 560;
+const S = KNOB_STEP;
+const REST = [null, null, [2, S], [3, 2 * S]];
+const TURNS = { '1-2': run(2, 1, S), '1-3': run(3, 1, 2 * S), '2-3': run(3, S + 1, 2 * S), '2-1': run(2, S - 1, 0), '3-1': run(3, 2 * S - 1, 0), '3-2': run(3, 2 * S - 1, S) };
+const T_TURN = 34, T_PUSH = 45, T_OUT = 520, T_HOLD = 2400, T_IN = 560;
 const ejImgs = {};
 let wheel = ui.gel; // número en el que quedó la rueda
 let wq = null;      // animación en curso: { view, list: [{ ref, ms, fx }], i, t, end }
@@ -652,7 +669,8 @@ function turnWheel(n) {
   const view = ejView();
   if (Math.abs(lastP - pOf(view)) > 0.08) return;
   loadEject(view);
-  const list = TURNS[`${from}-${n}`].map((ref) => ({ ref, ms: T_TURN, fx: () => sounds.detent() }));
+  // El clic de la rueda suena al llegar a cada número (cada S cuadros), no en cada cuadro.
+  const list = TURNS[`${from}-${n}`].map((ref) => ({ ref, ms: T_TURN, fx: (ref ? ref[1] % S === 0 : true) ? () => sounds.detent() : null }));
   list[0].fx = () => { sounds.detent(); setStatus(`SELECT ${ROMAN[n - 1]} · GEL ${n} · ${GEL_NAMES[n - 1]}`); };
   playWheel(view, list, () => flash(`CAPSULE ${ROMAN[n - 1]} SELECTED · GEL ${n} · ${GEL_NAMES[n - 1]}`));
 }
@@ -662,19 +680,19 @@ function eject() {
   const view = ejView(), n = wheel, nt = KNOB_STEP * (n - 1), cap = view === 'back';
   const name = `GEL ${n} · ${GEL_NAMES[n - 1]}`;
   loadEject(view);
-  const list = [
-    { ref: [n, nt + 1], ms: T_PUSH, fx: () => { setStatus(`PRESS ${ROMAN[n - 1]} · ${name}`); sounds.key(); } },
-    { ref: [n, nt + 2], ms: T_PUSH },
-  ];
+  const list = [];
+  for (let j = 1; j <= KNOB_PUSH; j++) list.push({ ref: [n, nt + j], ms: T_PUSH, fx: j === 1 ? () => { setStatus(`PRESS ${ROMAN[n - 1]} · ${name}`); sounds.key(); } : null });
+  const np = nt + KNOB_PUSH; // la rueda hundida
   if (cap) {
-    for (let j = 1; j <= CAP_N; j++) list.push({ ref: [n, nt + 2 + j], ms: T_OUT / CAP_N, fx: j === 1 ? () => { setStatus(`CAPSULE ${ROMAN[n - 1]} OUT · ${name}`); sounds.eject(); } : null });
+    for (let j = 1; j <= CAP_N; j++) list.push({ ref: [n, np + j], ms: T_OUT / CAP_N, fx: j === 1 ? () => { setStatus(`CAPSULE ${ROMAN[n - 1]} OUT · ${name}`); sounds.eject(); } : null });
     list[list.length - 1].ms = T_HOLD;
-    for (let j = CAP_N - 1; j >= 0; j--) list.push({ ref: [n, nt + 2 + j], ms: T_IN / CAP_N, fx: j === CAP_N - 1 ? () => sounds.slide() : j === 0 ? () => sounds.seat() : null });
+    for (let j = CAP_N - 1; j >= 0; j--) list.push({ ref: [n, np + j], ms: T_IN / CAP_N, fx: j === CAP_N - 1 ? () => sounds.slide() : j === 0 ? () => sounds.seat() : null });
   } else {
-    list[1].ms = 900;
-    list[1].fx = () => setStatus(`CAPSULE ${ROMAN[n - 1]} OUT · ${name}`);
+    list[list.length - 1].ms = 900;
+    list[list.length - 1].fx = () => setStatus(`CAPSULE ${ROMAN[n - 1]} OUT · ${name}`);
   }
-  list.push({ ref: [n, nt + 1], ms: T_PUSH }, { ref: REST[n], ms: 1 });
+  for (let j = KNOB_PUSH - 1; j >= 1; j--) list.push({ ref: [n, nt + j], ms: T_PUSH });
+  list.push({ ref: REST[n], ms: 1 });
   playWheel(view, list, () => {
     if (cap) { ui.level[n - 1] = 10; flash(`NEW CAPSULE · ${name} · FULL`); }
     else flash(`${name} READY TO SWAP · SEE IT FROM THE BACK`);
@@ -703,9 +721,9 @@ sync();
 
 // ---------- Teclas y perilla sobre la foto de arriba ----------
 // Teclas: pedazos de un render 4K de la misma cámara (assets/frames/press, tools/frames.mjs --press) con cada tecla
-// hundida; al tocar, la tecla baja y vuelve. Perilla: el dial redondo (aro y barra) se gira sobre la foto 4K
-// hasta la dosis nueva, para un lado o para el otro (la foto es la dosis media).
-const DIAL = { x: 0.42066, y: 0.65278, r: 0.0309 }; // centro y radio del dial en la foto (fracciones del cuadro)
+// hundida; al tocar, la tecla baja y vuelve. Perilla: solo la pieza que sobresale (tapa blanca y moleteado) gira
+// sobre la foto 4K hasta la dosis nueva; el aro y la barra de la base quedan quietos. La foto es la dosis media.
+const KNOB = { x: 0.41948, y: 0.65591, r: 0.0172 }; // centro y radio de la perilla en la foto (fracciones del ancho)
 const PRESS_MS = [60, 120, 140]; // bajar, quedarse abajo, volver
 const pressAt = {};
 const pressImgs = {};
@@ -757,15 +775,74 @@ function drawPress(pw, ph, still) {
     dirty = true;
   } else knobShown = goal;
   if (Math.abs(knobShown) < 0.05) return;
-  const cx = DIAL.x * pw, cy = DIAL.y * ph;
+  const cx = KNOB.x * pw, cy = KNOB.y * ph;
   g.save();
   g.beginPath();
-  g.arc(cx, cy, DIAL.r * pw, 0, Math.PI * 2);
+  g.arc(cx, cy, KNOB.r * pw, 0, Math.PI * 2);
   g.clip();
   g.translate(cx, cy);
   g.rotate((knobShown * Math.PI) / 180);
   g.drawImage(still, -cx, -cy, pw, ph);
   g.restore();
+}
+
+// ---------- Easter egg: la llave de encendido de atrás (03) ----------
+// Sobre la foto 4K de rear, la llave se puede tocar (la marca aparece recién al pasar el mouse). Al tocar se desliza a
+// apagado o de vuelta a prendido: cuadros de KeyShot recortados (assets/frames/power, tools/frames.mjs --power).
+// Al irse de la vista vuelve a prendido.
+const PWR_MS = 240;
+const pwr = { on: true, shown: 0, from: 0, t: 0, imgs: {} }; // shown: 0 prendido … 1 apagado
+const powerBtn = document.createElement('button');
+powerBtn.type = 'button';
+powerBtn.className = 'hot power';
+powerBtn.setAttribute('aria-label', 'Power switch: slide it off and on');
+powerBtn.addEventListener('click', () => {
+  pwr.on = !pwr.on;
+  pwr.from = pwr.shown;
+  pwr.t = performance.now();
+  sounds.detent();
+  if (pwr.on) setTimeout(() => sounds.power(), PWR_MS);
+  dirty = true;
+});
+$('.box .hots').appendChild(powerBtn);
+function loadPower() {
+  if (loadPower.done || !D.power) return;
+  loadPower.done = true;
+  for (let i = 1; i <= D.power.n; i++) {
+    const im = new Image();
+    im.decoding = 'async';
+    im.onload = () => { pwr.imgs[i] = im; dirty = true; };
+    im.src = `/assets/frames/power/power-${String(i).padStart(2, '0')}.webp${qv()}`;
+  }
+}
+function placePower(p) {
+  const P = D.power;
+  const o = P && stills.rear ? clamp(1 - Math.abs(p - pOf('rear')) * 10) : 0;
+  if (o < 0.5 && !pwr.on) { pwr.on = true; pwr.shown = 0; }
+  powerBtn.style.opacity = o;
+  powerBtn.tabIndex = o > 0.5 ? 0 : -1;
+  powerBtn.style.pointerEvents = o > 0.5 ? 'auto' : 'none';
+  if (!P) return;
+  if (o > 0) loadPower();
+  const [x, y, w, h] = P.rect;
+  const bw = Math.max(32, w * rect.w), bh = Math.max(28, h * rect.h);
+  Object.assign(powerBtn.style, { width: bw + 'px', height: bh + 'px', left: -bw / 2 + 'px', top: -bh / 2 + 'px', transform: `translate(${(x + w / 2) * rect.w}px, ${(y + h / 2) * rect.h}px)` });
+}
+function drawPower(pw, ph) {
+  const P = D.power;
+  if (!P) return;
+  const goal = pwr.on ? 0 : 1;
+  if (pwr.shown !== goal) {
+    const t = clamp((performance.now() - pwr.t) / PWR_MS);
+    pwr.shown = lerp(pwr.from, goal, ease(t));
+    if (t >= 1) pwr.shown = goal;
+    dirty = true;
+  }
+  const i = Math.round(pwr.shown * P.n);
+  const im = pwr.imgs[i];
+  if (!i || !im) return;
+  const [x, y, w, h] = P.rect;
+  g.drawImage(im, x * pw, y * ph, w * pw, h * ph);
 }
 
 // ---------- Dibujo ----------
@@ -791,11 +868,24 @@ function draw(f, p) {
     g.globalAlpha = 1;
   } else g.drawImage(im, 0, 0, pw, ph);
   if (still && im === still && STILL_AT[sf] === 'display') drawPress(pw, ph, still);
+  if (still && im === still && STILL_AT[sf] === 'rear') drawPower(pw, ph);
+  if (!bootAt) bootAt = performance.now() + BOOT_MS;
   stage.classList.add('drawn');
 }
 
 // El recorrido sigue al scroll con una inercia corta: en el celular el scroll llega a saltos y así el giro queda continuo.
 let shownP = null, lastT = 0;
+// De 03 (atrás) a 04 (abajo) no hay cambio de perspectiva: una franja del color del fondo (.cut) sube con el scroll
+// y tapa el producto; cuando su mitad pasa la mitad de la pantalla (está tapando todo) el producto ya está en la vista
+// de abajo, y la franja se va dejándolo ver. Los cuadros del medio no se usan ni se bajan.
+const CUT = pOf('rear');
+const cutEl = $('.tour .cut');
+const inCut = (f) => f > KEYF[CUT] && f < KEYF[CUT + 1];
+function cutAt(p) {
+  if (p <= CUT || p >= CUT + 1 || !cutEl) return { p };
+  const r = cutEl.getBoundingClientRect();
+  return { p: r.top + r.height / 2 < innerHeight / 2 ? CUT + 1 : CUT };
+}
 function update() {
   const target = progress();
   const now = performance.now(), dt = Math.min(64, now - (lastT || now));
@@ -804,7 +894,8 @@ function update() {
   else shownP += (target - shownP) * (1 - Math.exp(-dt / 85));
   if (Math.abs(target - shownP) < 0.001) shownP = target;
   else dirty = true;
-  const p = shownP;
+  const cut = cutAt(shownP);
+  const p = cut.p;
   lastP = p;
   const f = clamp(Math.round(frameOf(p)), 0, D.frames - 1);
   keepDecoded(f);
@@ -813,6 +904,7 @@ function update() {
   drawCallouts(p, f);
   placeDisplay(f);
   placeHotspots(p, f);
+  placePower(p);
   placeLeds(f);
   for (const v of EJ_VIEWS) if (Math.abs(p - pOf(v)) < 0.6) loadEject(v);
   stage.dataset.view = ORDER[Math.round(p)];

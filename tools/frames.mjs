@@ -3,6 +3,7 @@
 // así que acá se mantiene la transparencia (la sombra de contacto queda en el canal alfa).
 // La transparencia se comprime con pérdida (alphaQuality): sin eso, el ruido de la sombra triplica el peso.
 //   node tools/frames.mjs "C:/Users/.../Desktop/cleanunit_frames/v2"
+// Llave de encendido (easter egg de rear): node tools/frames.mjs --power <carpeta con power-00.png …>
 // Fotos sueltas (macros): node tools/frames.mjs --stills <carpeta> <salida en assets/img>
 // Planos 4K para el reposo: node tools/frames.mjs --keys "C:/Users/.../Desktop/cleanunit_frames/hires/keys"
 import fs from 'fs';
@@ -33,14 +34,18 @@ function bump() {
 if (process.argv[2] === '--bump') { bump(); process.exit(0); } // solo una versión nueva (por ejemplo, después de cambiar un clip)
 
 if (process.argv[2] === '--stills') {
-  // Cada PNG → <nombre>.webp (1600), <nombre>-960.webp y <nombre>-full.webp (ancho original, para verla en grande).
+  // Renders 4K (CU_WIDTH=3840) → <nombre>-960/-1600/-2400/-3840 en webp y en avif: la web elige según la pantalla
+  // (srcset), así se ven nítidas también a pantalla completa y en retina. <nombre>-full.webp = la de 3840, para verla en grande.
   const [src, dest] = [path.resolve(process.argv[3]), path.join(ROOT, process.argv[4] || 'assets/img')];
   fs.mkdirSync(dest, { recursive: true });
   for (const f of fs.readdirSync(src).filter((f) => f.endsWith('.png'))) {
     const name = f.replace(/\.png$/, '');
-    await save(path.join(src, f), SIZES[0], path.join(dest, name + '.webp'));
-    await save(path.join(src, f), SIZES[1], path.join(dest, name + '-960.webp'));
-    await sharp(path.join(src, f)).webp({ quality: 84, alphaQuality: 75, effort: 6 }).toFile(path.join(dest, name + '-full.webp'));
+    const file = path.join(src, f);
+    for (const w of [960, 1600, 2400, 3840]) {
+      await sharp(file).resize(w).webp({ quality: w > 1600 ? 82 : 80, alphaQuality: 75, effort: 6 }).toFile(path.join(dest, `${name}-${w}.webp`));
+      await sharp(file).resize(w).avif({ quality: 66, effort: 5 }).toFile(path.join(dest, `${name}-${w}.avif`));
+    }
+    fs.copyFileSync(path.join(dest, name + '-3840.webp'), path.join(dest, name + '-full.webp'));
     console.log(name);
   }
   process.exit(0);
@@ -88,6 +93,44 @@ if (process.argv[2] === '--avif') {
   process.exit(0);
 }
 
+if (process.argv[2] === '--power') {
+  // Easter egg de 03 (rear): la llave de encendido (MODE = "press", CU_ONLY=power, CU_WIDTH=3840) → power-00 … power-NN.
+  // power-00 (prendido) pasa a ser la foto 4K de rear; de los demás se recorta solo la llave (assets/frames/power).
+  const src = path.resolve(process.argv[3]);
+  const W = 2880, PAD = 16, FEATHER = 10;
+  const names = fs.readdirSync(src).filter((f) => /^power-\d\d\.png$/.test(f)).sort().map((f) => f.slice(0, -4));
+  const bufs = await Promise.all(names.map(async (n) => (await sharp(path.join(src, n + '.png')).resize(W).ensureAlpha().raw().toBuffer({ resolveWithObject: true }))));
+  const H = bufs[0].info.height, base = bufs[0].data;
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (const { data: b } of bufs.slice(1)) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4;
+    if (Math.abs(b[i] - base[i]) + Math.abs(b[i + 1] - base[i + 1]) + Math.abs(b[i + 2] - base[i + 2]) > 36) {
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+  }
+  x0 = Math.max(0, x0 - PAD); y0 = Math.max(0, y0 - PAD); x1 = Math.min(W - 1, x1 + PAD); y1 = Math.min(H - 1, y1 + PAD);
+  const w = x1 - x0 + 1, h = y1 - y0 + 1;
+  const dest = path.join(OUT, 'power');
+  fs.rmSync(dest, { recursive: true, force: true });
+  fs.mkdirSync(dest, { recursive: true });
+  for (let k = 1; k < names.length; k++) {
+    const buf = bufs[k].data, out = Buffer.alloc(w * h * 4);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const s = ((y0 + j) * W + x0 + i) * 4, d = (j * w + i) * 4;
+      const e = Math.min(1, Math.min(i, j, w - 1 - i, h - 1 - j) / FEATHER);
+      out[d] = buf[s]; out[d + 1] = buf[s + 1]; out[d + 2] = buf[s + 2]; out[d + 3] = Math.round(buf[s + 3] * e);
+    }
+    await sharp(out, { raw: { width: w, height: h, channels: 4 } }).webp({ quality: 88, alphaQuality: 90, effort: 6 }).toFile(path.join(dest, names[k] + '.webp'));
+  }
+  await sharp(path.join(src, names[0] + '.png')).resize(W).webp({ quality: 86, alphaQuality: 75, effort: 6 }).toFile(path.join(OUT, 'still', 'rear.webp'));
+  const f = path.join(OUT, 'frames.json');
+  const j = JSON.parse(fs.readFileSync(f, 'utf8'));
+  j.power = { rect: [x0 / W, y0 / H, w / W, h / H].map((v) => +v.toFixed(5)), n: names.length - 1 };
+  fs.writeFileSync(f, JSON.stringify(j));
+  console.log('power:', names.length - 1, 'cuadros', `${kbOf(dest)} KB`);
+  bump();
+  process.exit(0);
+}
 if (process.argv[2] === '--press') {
   // Teclas de la vista de arriba (MODE = "press", CU_WIDTH=3840): <carpeta>/press/key-1 … mode, y base (o knob-00) = el producto quieto.
   // La base: pasa a ser la foto 4K del display, así los pedazos calzan justo (misma luz y ruido).
@@ -140,7 +183,7 @@ if (process.argv[2] === '--press') {
   const f = path.join(OUT, 'frames.json');
   const j = JSON.parse(fs.readFileSync(f, 'utf8'));
   const frac = ([x, y, w, h]) => [x / W, y / H, w / W, h / H].map((v) => +v.toFixed(5));
-  j.press = { rects: Object.fromEntries(Object.entries(rects).map(([k, r]) => [k, frac(r)])), knobN: knobs.length, knobStep: knobs.length ? 180 / knobs.length : 0 };
+  j.press = { rects: Object.fromEntries(Object.entries(rects).map(([k, r]) => [k, frac(r)])), knobN: knobs.length, knobStep: Number(process.argv[4] || 1.5) }; // grados entre cuadros de la perilla (CU_KNOB_DEG)
   fs.writeFileSync(f, JSON.stringify(j));
   console.log('press:', Object.keys(rects).join(' '), `${kbOf(dest)} KB`);
   bump();
@@ -178,7 +221,12 @@ for (let i = 0; i < files.length; i += 8) {
 
 // Posiciones de las piezas en cada cuadro (las genera tools/dev/frames.html con las mismas cámaras).
 const json = path.join(ROOT, 'tools/dev/shots/frames/frames.json');
-if (fs.existsSync(json)) fs.copyFileSync(json, path.join(OUT, 'frames.json'));
+// Se mezcla con el que ya está: quedan press, power y los demás datos que agregan los otros modos.
+if (fs.existsSync(json)) {
+  const dst = path.join(OUT, 'frames.json');
+  const old = fs.existsSync(dst) ? JSON.parse(fs.readFileSync(dst, 'utf8')) : {};
+  fs.writeFileSync(dst, JSON.stringify({ ...old, ...JSON.parse(fs.readFileSync(json, 'utf8')) }));
+}
 bump();
 
 console.log(`${files.length} cuadros → assets/frames/` + SIZES.map((s) => `${s}: ${kbOf(path.join(OUT, String(s)))} KB`).join(' · '));
