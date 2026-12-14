@@ -6,7 +6,7 @@ const NS = 'http://www.w3.org/2000/svg';
 const C = { power: '#ef8a2c', dose: '#8fd3e6', manual: '#e2301f', line: '#ececea', gel: ['#7da7d6', '#f0922b', '#d8357f'] };
 const LINES = 10; // rayas de nivel por cápsula
 
-export const state = { gel: 2, dose: 0.45, manual: false, level: [6, 9, 8] };
+export const state = { gel: 1, dose: 0.45, manual: false, level: [6, 9, 8] };
 export const doseName = (v = state.dose) => (v < 0.3 ? 'SHORT' : v < 0.8 ? 'MEDIUM' : 'FULL');
 
 const el = (tag, attrs = {}, parent) => {
