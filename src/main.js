@@ -166,6 +166,9 @@ function duoTop() {
   for (const e of duoEls) { const r = e.getBoundingClientRect(); if (r.height) t = Math.min(t, r.top + 2 * Math.max(0, -bodyTop)); }
   return t;
 }
+// Controles y display en compu: se acerca al panel (display + teclas), sin la base, entre el texto y el borde derecho.
+// Bordes del panel en la foto de arriba (fracciones del cuadro), medidos en still/display.webp.
+const PANEL = { x0: 0.35, x1: 0.8, y0: 0.11, y1: 0.835 };
 function placeBox(p) {
   const W = innerWidth, H = innerHeight;
   let w, h, x, y;
@@ -185,6 +188,16 @@ function placeBox(p) {
     h = w / ASPECT;
     x = (W - w) / 2 + shiftAt(p) * W; // el producto se corre al lado libre del texto (SHIFT en views.js)
     y = (H - h) / 2;
+    const t = ease(clamp(1 - Math.abs(p - pOf('display'))));
+    if (t > 0) {
+      const fl = W * 0.37, fr = W - 16, ft = 64, fb = H - 8;
+      const z = Math.max(1, Math.min((fb - ft) / ((PANEL.y1 - PANEL.y0) * h), (fr - fl) / ((PANEL.x1 - PANEL.x0) * w)));
+      const wz = w * z, hz = wz / ASPECT;
+      x = lerp(x, (fl + fr) / 2 - ((PANEL.x0 + PANEL.x1) / 2) * wz, t);
+      y = lerp(y, fb - PANEL.y1 * hz, t);
+      w = lerp(w, wz, t);
+      h = w / ASPECT;
+    }
   }
   rect = { x, y, w, h };
   box.style.width = w + 'px';
@@ -535,12 +548,12 @@ function placeHotspots(p, f) {
   // El aro de la perilla sigue el tamaño de la perilla en el cuadro (se mide con la distancia entre teclas).
   const k1 = anchorAt('key1', f), k2 = anchorAt('key2', f);
   const sp = Math.hypot(k1[0] - k2[0], k1[1] - k2[1]);
-  // Medido en la foto de arriba: el borde de la perilla mide 1,024 veces la distancia entre teclas y su centro queda
-  // 0,045 de esa distancia más abajo que el ancla.
-  knob.style.setProperty('--r', clamp(sp * 1.024, 22, 200).toFixed(1) + 'px');
+  // Medido en la foto de arriba (ajuste de círculo sobre el moleteado): la perilla, el círculo chico dentro del dial,
+  // mide 0,6 de la distancia entre teclas y su centro queda 0,066 de esa distancia más abajo que el ancla.
+  knob.style.setProperty('--r', clamp(sp * 0.6, 18, 140).toFixed(1) + 'px');
   for (const h of hotspots) {
     const [x, y0] = anchorAt(h.anchor, f);
-    const y = h.action === 'dose' ? y0 + sp * 0.045 : y0;
+    const y = h.action === 'dose' ? y0 + sp * 0.066 : y0;
     if (h.action !== 'dose') {
       // Del tamaño de la tecla (vista de arriba: ancho 0.65 y alto 0.55 de la distancia entre teclas; MODE es más baja).
       const kw = Math.max(28, sp * 0.65), kh = Math.max(20, sp * (h.action === 'mode' ? 0.27 : 0.55));
