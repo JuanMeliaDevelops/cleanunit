@@ -441,16 +441,49 @@ function placeDisplay(f) {
   const vis = D.vis[f];
   disp.style.opacity = vis;
   // Arranca apagado: cuando el producto ya está en pantalla, un momento después se prende solo (animación de encendido).
-  if (!booted && bootAt && performance.now() >= bootAt && vis > 0.4 && stageVisible) { booted = true; disp.classList.remove('off'); act('power'); }
+  if (!booted && bootAt && performance.now() >= bootAt && vis > 0.4 && stageVisible) {
+    booted = true;
+    disp.classList.remove('off');
+    if (lastP < WAKE_P) park(); else act('power');
+  }
   if (!booted && bootAt) dirty = true;
   if (!playing) return;
+  // En standby el clip corre hasta que el logo queda quieto y ahí se frena.
+  const held = parked && action.currentTime >= HOLD;
+  if (held && !action.paused) action.pause();
+  if (parked && !held) dirty = true;
   const want = vis > 0 && stageVisible;
-  if (want && action.paused && !action.ended) action.play().catch(() => {});
+  if (want && action.paused && !action.ended && !held) action.play().catch(() => {});
   if (!want && !action.paused) action.pause();
 }
 mountDisplay(disp);
-const BOOT_MS = 1200; // cuánto espera, con el producto ya dibujado, para prenderse
+const BOOT_MS = 1000; // cuánto espera, con el producto ya dibujado, para prenderse
 let booted = false, bootAt = 0;
+// Standby arriba de todo: el encendido se frena con el logo (clips/power.mp4: negro hasta 1,5 s, el logo sube y queda
+// quieto a los 2 s). Al bajar del inicio termina de prenderse; al volver arriba de todo el logo vuelve a subir.
+const HOLD = 2.2, PARK_FROM = 1.1, PARK_P = 0.06, WAKE_P = 0.15;
+let parked = false;
+function park() {
+  if (parked || (playing && playing !== 'power')) return;
+  parked = true;
+  if (playing !== 'power') {
+    act('power', true);
+    parked = true;
+    action.addEventListener('loadedmetadata', () => { if (parked) action.currentTime = PARK_FROM; }, { once: true });
+  } else if (action.currentTime > HOLD) action.currentTime = PARK_FROM;
+  setStatus('STANDBY');
+  dirty = true;
+}
+function wake() {
+  if (!parked) return;
+  parked = false;
+  if (playing !== 'power') return;
+  // Lo que queda del clip es el logo quieto: se salta a su último segundo y medio y se prende la interfaz.
+  const end = (action.duration || 6.6) - 1.5;
+  if (action.currentTime < end) action.currentTime = Math.max(HOLD, end);
+  action.play().catch(() => {});
+  dirty = true;
+}
 disp.classList.add('off');
 
 // ---------- Teclas: cambian el display y lo dejan así; arriba se lee qué pasa ----------
@@ -550,8 +583,9 @@ function control(name, arg) {
   else if (name === 'push' || name === 'sensor') push(name);
   else act(name);
 }
-function act(name) {
+function act(name, quiet) {
   if (name === 'full' && playing === 'full') return stopClip();
+  parked = false;
   playing = name;
   fresh = true; // hasta que cargue el clip nuevo, el tiempo del video es el del anterior
   action.src = (name === 'full' ? '/assets/video/interface-full.mp4' : `/assets/video/clips/${name}.mp4`) + qv();
@@ -564,7 +598,7 @@ function act(name) {
   cueI = 0;
   const t = cueText(CLIPS[name][0][1]);
   setStatus(t);
-  cueSound(t);
+  if (!quiet) cueSound(t);
   sync();
   dirty = true;
 }
@@ -603,7 +637,7 @@ function stopClip() {
 }
 action.addEventListener('loadeddata', () => { fresh = false; });
 action.addEventListener('timeupdate', () => {
-  if (!playing || fresh) return;
+  if (!playing || fresh || parked) return;
   const cues = CLIPS[playing];
   let i = -1;
   cues.forEach(([t], k) => { if (action.currentTime >= t) i = k; });
@@ -1067,6 +1101,7 @@ function update() {
   }
   for (const v of EJ_VIEWS) if (Math.abs(p - pOf(v)) < 0.6) loadEject(v);
   stage.dataset.view = ORDER[Math.round(p)];
+  if (booted) { if (shownP < PARK_P) park(); else if (shownP > WAKE_P) wake(); }
 }
 function frame() {
   requestAnimationFrame(frame);
