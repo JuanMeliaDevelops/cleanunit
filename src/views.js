@@ -88,13 +88,16 @@ export const CALLOUTS = {
   ],
   display: [
     // DOSE impreso en el panel casi no se lee desde arriba (el reflejo lo lava): etiqueta propia, como en la vista en perspectiva.
-    { text: 'DOSE', from: ['dose'], to: [0.419, 0.57], pill: true },
-    { text: 'STATUS LED', from: ['led'], to: [0.385, 0.09], pill: true },
-    { text: 'DOSE REGULATOR', from: ['doseBar'], to: [0.51, 0.09], pill: true },
-    { text: 'DISPENSE ANIMATION', from: ['moo'], to: [0.68, 0.1], pill: true },
-    { text: 'SELECTED GEL', from: ['gel'], to: [0.9, 0.18], pill: true },
-    { text: 'EMPTY GEL', from: ['empty'], to: [0.9, 0.32], pill: true, small: true },
-    { text: 'GEL LEVEL', from: ['level'], to: [0.9, 0.46], pill: true, small: true },
+    // La etiqueta tapa justo la palabra DOSE impresa arriba de la perilla.
+    { text: 'DOSE', from: ['dose'], to: [0.42, 0.591], pill: true },
+    // Lo de la izquierda del display arriba, sobre el borde blanco y con aire debajo del menú;
+    // lo de la derecha en una columna al costado del producto.
+    { text: 'STATUS LED', from: ['led'], to: [0.39, 0.155], pill: true },
+    { text: 'DOSE REGULATOR', from: ['doseBar'], to: [0.52, 0.155], pill: true },
+    { text: 'DISPENSE ANIMATION', from: ['moo'], to: [0.885, 0.155], pill: true },
+    { text: 'SELECTED GEL', from: ['gel'], to: [0.885, 0.255], pill: true },
+    { text: 'EMPTY GEL', from: ['empty'], to: [0.885, 0.355], pill: true, small: true },
+    { text: 'GEL LEVEL', from: ['level'], to: [0.885, 0.455], pill: true, small: true },
   ],
 };
 

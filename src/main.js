@@ -123,7 +123,7 @@ function progress() {
   if (idx + 1 >= steps.length) return stepP[idx];
   const span = P[idx + 1] - P[idx];
   const t = span > 1 ? clamp(-P[idx] / span) : 1;
-  const hold = mob ? 0.36 : 0.18; // se queda quieto en cada plano (en el celular más, para leer y llegar a los botones)
+  const hold = mob ? 0.28 : 0.18; // se queda quieto en cada plano (en el celular más, para leer y llegar a los botones)
   return lerp(stepP[idx], stepP[idx + 1], clamp((t - hold) / (1 - 2 * hold)));
 }
 const viewLerp = (p, key) => {
@@ -160,7 +160,10 @@ function shiftAt(p) {
 const duoEls = $$('.duo-body > *');
 function duoTop() {
   let t = Infinity;
-  for (const e of duoEls) { const r = e.getBoundingClientRect(); if (r.height && r.bottom > 0) t = Math.min(t, r.top); }
+  // Cuando el texto fijo se suelta y se va hacia arriba, el límite baja al mismo ritmo (el producto vuelve a crecer
+  // de a poco); antes se seguía achicando con el texto y después volvía de golpe.
+  const bodyTop = duoEls[0]?.parentElement.getBoundingClientRect().top || 0;
+  for (const e of duoEls) { const r = e.getBoundingClientRect(); if (r.height) t = Math.min(t, r.top + 2 * Math.max(0, -bodyTop)); }
   return t;
 }
 function placeBox(p) {
@@ -323,10 +326,11 @@ const GELS = ['BLUE', 'ORANGE', 'PINK'];
 const HUE = ['184deg', '0deg', '-57deg']; // las gotas del video son naranjas: se tiñen con el color del gel elegido
 const ready = () => `READY · GEL ${ui.gel} · ${ui.manual ? 'MANUAL DOSE' : 'DOSE ' + doseName()}`;
 const CLIPS = {
-  // El video completo de la interfaz (1:06), con sus tiempos medidos cuadro a cuadro.
-  full: [[0, 'POWER ON'], [2.4, 'HELLO.'], [7.7, 'READY · GEL 2 · DOSE MEDIUM'], [9.7, 'PUSH'], [10.3, 'DISPENSING · GEL 2 · MEDIUM DOSE'], [24, 'DONE. MOO!'],
-    [26.5, 'READY · GEL 2 · DOSE MEDIUM'], [30.7, 'DOSE → SHORT'], [35.6, 'DOSE → MEDIUM'], [38.5, 'DOSE → FULL'], [41.8, 'MODE → MANUAL DOSE'],
-    [46.6, 'GEL 1 · BLUE'], [49.4, 'GEL 3 · PINK'], [54.6, 'GEL 1 · BLUE'], [63.8, 'GEL 1 · EMPTY']],
+  // El video completo de la interfaz (0:56), con sus tiempos medidos cuadro a cuadro. Tiene una sola tanda de gotas
+  // (se sacaron de 13,3 s a 23,8 s del original de 1:06, igual que en el clip de push).
+  full: [[0, 'POWER ON'], [2.4, 'HELLO.'], [7.7, 'READY · GEL 2 · DOSE MEDIUM'], [9.7, 'PUSH'], [10.3, 'DISPENSING · GEL 2 · MEDIUM DOSE'], [13.5, 'DONE. MOO!'],
+    [16, 'READY · GEL 2 · DOSE MEDIUM'], [20.2, 'DOSE → SHORT'], [25.1, 'DOSE → MEDIUM'], [28, 'DOSE → FULL'], [31.3, 'MODE → MANUAL DOSE'],
+    [36.1, 'GEL 1 · BLUE'], [38.9, 'GEL 3 · PINK'], [44.1, 'GEL 1 · BLUE'], [53.3, 'GEL 1 · EMPTY']],
   power: [[0, 'POWER ON'], [2.4, 'HELLO.']],
   push: [[0, 'PUSH'], [0.6, 'DISPENSING'], [3.7, 'DONE. MOO!']], // una sola tanda de gotas
   empty: [[0, 'GEL 1 · LOW'], [2.2, 'GEL 1 · EMPTY'], [11, 'TURN THE WHEEL · SWAP THE CAPSULE']],
@@ -425,6 +429,30 @@ function act(name) {
   sync();
   dirty = true;
 }
+// En la demo completa el producto acompaña al video: la perilla gira, se prende la lucecita del gel
+// y cada tecla que se aprieta en el video se marca un momento sobre el producto.
+const DOSES = { SHORT: 0.15, MEDIUM: 0.45, FULL: 0.9 };
+function hit(action, arg) {
+  const h = hotspots.find((x) => x.action === action && (arg == null || x.arg === arg));
+  if (!h) return;
+  h.until = performance.now() + 650;
+  h.b.classList.remove('hit');
+  void h.b.offsetWidth; // vuelve a arrancar la animación
+  h.b.classList.add('hit');
+  clearTimeout(h.hitT);
+  h.hitT = setTimeout(() => h.b.classList.remove('hit'), 650);
+  dirty = true;
+}
+function demoCue(t) {
+  let m;
+  if (t.startsWith('READY')) Object.assign(ui, { gel: +t.match(/GEL (\d)/)[1], dose: DOSES.MEDIUM, manual: false });
+  else if (t === 'PUSH') hit('push');
+  else if ((m = t.match(/^DOSE → (\w+)/))) { ui.dose = DOSES[m[1]]; hit('dose'); }
+  else if (t.startsWith('MODE')) { ui.manual = true; hit('mode'); }
+  else if ((m = t.match(/^GEL (\d) · (BLUE|ORANGE|PINK)/))) { ui.gel = +m[1]; hit('gel', ui.gel); }
+  else if (t.endsWith('EMPTY')) ui.level[0] = 0;
+  sync();
+}
 function stopClip() {
   action.pause();
   playing = null;
@@ -444,6 +472,7 @@ action.addEventListener('timeupdate', () => {
     const t = cueText(cues[i][1]);
     setStatus(t);
     cueSound(t);
+    if (playing === 'full') demoCue(t);
   }
 });
 action.addEventListener('ended', () => {
@@ -455,7 +484,7 @@ action.addEventListener('ended', () => {
     ui.level[n - 1] = Math.max(0, ui.level[n - 1] - cost());
     if (!ui.level[n - 1]) { sounds.empty(); setStatus(`GEL ${n} · EMPTY`); }
   } else if (was === 'empty') ui.level[0] = 10;          // cápsula cambiada
-  else if (was === 'power' || was === 'full') Object.assign(ui, { gel: 2, dose: 0.45, manual: false, level: [6, 9, 8] });
+  else if (was === 'power' || was === 'full') Object.assign(ui, { gel: 1, dose: 0.45, manual: false, level: [6, 9, 8] });
   sync();
   setTimeout(() => { if (!playing) { setStatus(ready()); stage.classList.remove('live'); dirty = true; } }, 1400);
 });
@@ -500,20 +529,24 @@ function placeHotspots(p, f) {
   // Las teclas se tocan solo desde arriba (display): ahí se ven derechas y las marcas calzan con cada tecla.
   // En el panel (en perspectiva) solo quedan las lucecitas del gel elegido.
   const o = playing === 'full' ? 0 : clamp(1 - Math.abs(p - pOf('display')) * 5);
-  ledO = playing === 'full' ? 0 : Math.max(clamp(1 - Math.abs(p - pOf('panel')) * 5), o);
+  ledO = Math.max(clamp(1 - Math.abs(p - pOf('panel')) * 5), clamp(1 - Math.abs(p - pOf('display')) * 5));
   // El aro de la perilla sigue el tamaño de la perilla en el cuadro (se mide con la distancia entre teclas).
   const k1 = anchorAt('key1', f), k2 = anchorAt('key2', f);
   const sp = Math.hypot(k1[0] - k2[0], k1[1] - k2[1]);
-  knob.style.setProperty('--r', clamp(sp * 1.12, 22, 90).toFixed(1) + 'px');
+  // Medido en la foto de arriba: el borde de la perilla mide 1,024 veces la distancia entre teclas y su centro queda
+  // 0,045 de esa distancia más abajo que el ancla.
+  knob.style.setProperty('--r', clamp(sp * 1.024, 22, 200).toFixed(1) + 'px');
   for (const h of hotspots) {
-    const [x, y] = anchorAt(h.anchor, f);
+    const [x, y0] = anchorAt(h.anchor, f);
+    const y = h.action === 'dose' ? y0 + sp * 0.045 : y0;
     if (h.action !== 'dose') {
       // Del tamaño de la tecla (vista de arriba: ancho 0.65 y alto 0.55 de la distancia entre teclas; MODE es más baja).
       const kw = Math.max(28, sp * 0.65), kh = Math.max(20, sp * (h.action === 'mode' ? 0.27 : 0.55));
       Object.assign(h.b.style, { width: kw + 'px', height: kh + 'px', left: -kw / 2 + 'px', top: -kh / 2 + 'px', borderRadius: '4px' });
     }
     h.b.style.transform = `translate(${x}px, ${y}px)`;
-    h.b.style.opacity = o;
+    // En la demo completa la tecla que aprieta el video se ve un momento.
+    h.b.style.opacity = Math.max(o, h.until > performance.now() ? ledO : 0);
     h.b.tabIndex = o > 0.5 ? 0 : -1;
     h.b.style.pointerEvents = o > 0.5 ? 'auto' : 'none';
   }
@@ -535,7 +568,7 @@ function placeLeds(f) {
   leds.forEach((el, i) => {
     const [x, y] = anchorAt('gled' + (i + 1), f);
     el.style.transform = `translate(${x}px, ${y}px) scale(${s.toFixed(3)})`;
-    el.style.opacity = ui.gel === i + 1 && playing !== 'full' ? Math.min(ledO, D.vis[f]) : 0;
+    el.style.opacity = ui.gel === i + 1 ? Math.min(ledO, D.vis[f]) : 0;
   });
 }
 // ---------- Cápsulas: la rueda del costado y la cápsula que sale ----------

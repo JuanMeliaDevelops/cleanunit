@@ -161,7 +161,7 @@ export function cueSound(text) {
   else if (text === 'PUSH') sounds.push();
   else if (text === 'HAND DETECTED') sounds.sensor();
   else if (text.startsWith('DISPENSING')) sounds.dispense();
-  else if (text.startsWith('DONE')) sounds.moo();
+  // Al terminar de dispensar no suena nada: el ruido es solo el del gel saliendo.
   else if (text.endsWith('LOW')) sounds.low();
   else if (text.endsWith('EMPTY')) sounds.empty();
   else if (text.startsWith('TURN THE WHEEL')) sounds.wheel();

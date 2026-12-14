@@ -329,12 +329,41 @@ elif MODE == "eject":
             if max(abs(x) for x in d) < 0.005:
                 return
             tr(n or knob, solve(effect(n, n), d))
+    TURN_SIGN = opt("CU_TURN_SIGN", 1.0, float)
+    def rot(ax, deg):
+        return luxmath.Matrix().makeIdentity().rotateAroundAxis(luxmath.Vector(tuple(ax)), deg)
+    def xsize(n):
+        b = n.getBoundingBox()
+        return b[1].val()[0] - b[0].val()[0]
+    axes = {}
+    def local_axis(w):
+        # Eje propio de la pieza que coincide con el de la rueda (x de la escena): al girar 90° sobre él,
+        # el ancho en x no cambia.
+        if id(w) not in axes:
+            c, x0, best = vec(w.getCenter()), xsize(w), 0
+            for k in range(3):
+                ax = [0.0, 0.0, 0.0]
+                ax[k] = 1.0
+                w.applyTransform(rot(ax, 90))
+                x = xsize(w)
+                w.applyTransform(rot(ax, -90))
+                place(c, w)
+                if abs(x - x0) < 0.05:
+                    best = k
+                    break
+            axes[id(w)] = best
+            print("eje de", w.getName(), best)
+        return axes[id(w)]
     def turn(deg):
-        # Giro alrededor del eje de la rueda (eje x de la escena); después se la devuelve a su lugar.
-        # Negativo = de I hacia II y III (horario visto desde afuera).
-        c = vec(wheel.getCenter())
-        knob.applyTransform(luxmath.Matrix().makeIdentity().rotateAroundAxis(luxmath.Vector((1.0, 0.0, 0.0)), deg))
-        place(c)
+        # Giro alrededor del eje de la rueda. Gira solo el plástico blanco (paleta y tapa); el aro de aluminio
+        # queda quieto. Cada pieza gira sobre su centro, que está sobre el eje, y se la devuelve a su lugar.
+        # Negativo = de I hacia II y III (horario visto desde afuera); CU_TURN_SIGN da vuelta el sentido.
+        for w in whites:
+            c = vec(w.getCenter())
+            ax = [0.0, 0.0, 0.0]
+            ax[local_axis(w)] = 1.0
+            w.applyTransform(rot(ax, deg * TURN_SIGN))
+            place(c, w)
     push_dir = -1.0 if PIVOT[0] > 152.7 else 1.0
     print("rueda: centro", [round(x, 1) for x in PIVOT])
     for view in EJECT_VIEWS:
