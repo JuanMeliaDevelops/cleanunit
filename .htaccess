@@ -6,6 +6,7 @@
   AddType model/gltf-binary .glb
   AddType font/woff2 .woff2
   AddType audio/mp4 .m4a
+  AddType image/avif .avif
 </IfModule>
 <IfModule mod_expires.c>
   ExpiresActive On
@@ -14,6 +15,7 @@
   ExpiresByType text/javascript "access plus 7 days"
   ExpiresByType application/javascript "access plus 7 days"
   ExpiresByType image/webp "access plus 30 days"
+  ExpiresByType image/avif "access plus 30 days"
   ExpiresByType image/jpeg "access plus 30 days"
   ExpiresByType image/svg+xml "access plus 30 days"
   ExpiresByType video/mp4 "access plus 30 days"

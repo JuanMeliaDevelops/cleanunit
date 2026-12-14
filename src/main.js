@@ -43,9 +43,18 @@ let lastP = 0;
 let rect = { x: 0, y: 0, w: 1, h: 1 };
 
 // ---------- Cuadros ----------
-function loadFrames() {
+// ¿Abre AVIF? Se prueba con una imagen de 1×1 con transparencia, como los cuadros.
+const avifOK = new Promise((ok) => {
+  const im = new Image();
+  im.onload = () => ok(im.width === 1);
+  im.onerror = () => ok(false);
+  im.src = 'data:image/avif;base64,AAAAHGZ0eXBhdmlmAAAAAG1pZjFhdmlmbWlhZgAAAXBtZXRhAAAAAAAAACFoZGxyAAAAAAAAAABwaWN0AAAAAAAAAAAAAAAAAAAAADRpbG9jAAAAAERAAAIAAQAAAAABlAABAAAAAAAAACQAAgAAAAABuAABAAAAAAAAABQAAAA4aWluZgAAAAAAAgAAABVpbmZlAgAAAAABAABhdjAxAAAAABVpbmZlAgAAAAACAABhdjAxAAAAAA5waXRtAAAAAAABAAAAr2lwcnAAAACKaXBjbwAAAAxhdjFDgSACAAAAABRpc3BlAAAAAAAAAAEAAAABAAAAEHBpeGkAAAAAAwgICAAAAAxhdjFDgQAcAAAAAA5waXhpAAAAAAEIAAAAOGF1eEMAAAAAdXJuOm1wZWc6bXBlZ0I6Y2ljcDpzeXN0ZW1zOmF1eGlsaWFyeTphbHBoYQAAAAAdaXBtYQAAAAAAAAACAAEDgQIDAAIEhAIFhgAAABppcmVmAAAAAAAAAA5hdXhsAAIAAQABAAAAQG1kYXQSAAoHOAAGkBDQaTIXGUJjBMAANAAAkEDJHGFLjRrWEFSx+yASAAoEGAAGFTIKGAAAAQACIRujYA==';
+});
+async function loadFrames() {
   // En el celular, cuadros de 960 en movimiento (se descomprimen rápido); al frenar en un plano igual se ve la foto 4K.
   width = !isMobile() && rect.w * Math.min(devicePixelRatio, 2) > 1100 ? 1600 : 960;
+  // En compu los cuadros van en AVIF (pesan un tercio menos y se abren más rápido); en el celular, webp.
+  const ext = width === 1600 && (await avifOK) ? 'avif' : 'webp';
   const n = D.frames;
   // Primero los planos, después el resto, de cerca a lejos del punto actual.
   const cur = Math.round(frameOf(lastP));
@@ -55,7 +64,7 @@ function loadFrames() {
     while (i < order.length) {
       const f = order[i++];
       try {
-        const r = await fetch(`/assets/frames/${width}/f${String(f).padStart(3, '0')}.webp${qv()}`);
+        const r = await fetch(`/assets/frames/${width}/f${String(f).padStart(3, '0')}.${ext}${qv()}`);
         if (r.ok) { blobs[f] = await r.blob(); if (Math.abs(f - frameOf(lastP)) < decodeWin()) dirty = true; }
       } catch (e) { /* sin red: queda el cuadro más cercano */ }
     }

@@ -16,6 +16,10 @@ const SIZES = [1600, 960]; // ancho; 16:9
 const WEBP = { quality: 80, alphaQuality: 70, effort: 6 };
 const kbOf = (dir) => Math.round(fs.readdirSync(dir).reduce((t, f) => t + fs.statSync(path.join(dir, f)).size, 0) / 1024);
 const save = (src, width, dest) => sharp(src).resize(width).webp(WEBP).toFile(dest);
+// En compu (1600) además van en AVIF: 20–35% menos peso, igual o más fiel al render, y el navegador los abre más rápido
+// que el webp. En el celular (960) queda webp: ahí el AVIF casi no ahorra y los teléfonos lo abren más lento.
+const AVIF = { quality: 60, effort: 5 };
+const saveAvif = (src, dest) => sharp(src).resize(1600).avif(AVIF).toFile(dest);
 // Nueva versión en frames.json (v): la web la agrega a cada cuadro, foto y clip para no usar copias viejas guardadas.
 function bump() {
   const f = path.join(OUT, 'frames.json');
@@ -69,6 +73,17 @@ if (process.argv[2] === '--rest') {
     await sharp(file).resize(2880).webp({ quality: 86, alphaQuality: 75, effort: 6 }).toFile(path.join(dest, `${v}-${to}.webp`));
     console.log(`${v}-${to}`);
   }
+  bump();
+  process.exit(0);
+}
+
+if (process.argv[2] === '--avif') {
+  // Solo los AVIF de 1600 del recorrido, desde los mismos PNG: node tools/frames.mjs --avif <carpeta con f000.png …>
+  const src = path.resolve(process.argv[3]);
+  const files = fs.readdirSync(src).filter((f) => /^f\d{3}\.png$/.test(f)).sort();
+  for (let i = 0; i < files.length; i += 8) await Promise.all(files.slice(i, i + 8).map((f) => saveAvif(path.join(src, f), path.join(OUT, '1600', f.replace('.png', '.avif')))));
+  const kb = (ext) => Math.round(fs.readdirSync(path.join(OUT, '1600')).filter((f) => f.endsWith(ext)).reduce((t, f) => t + fs.statSync(path.join(OUT, '1600', f)).size, 0) / 1024);
+  console.log(files.length + ' cuadros avif · 1600: webp ' + kb('.webp') + ' KB, avif ' + kb('.avif') + ' KB');
   bump();
   process.exit(0);
 }
@@ -158,7 +173,7 @@ for (const s of SIZES) {
 // De a 8 en paralelo.
 for (let i = 0; i < files.length; i += 8) {
   await Promise.all(files.slice(i, i + 8).flatMap((f) =>
-    SIZES.map((s) => save(path.join(SRC, f), s, path.join(OUT, String(s), f.replace('.png', '.webp'))))));
+    [...SIZES.map((s) => save(path.join(SRC, f), s, path.join(OUT, String(s), f.replace('.png', '.webp')))), saveAvif(path.join(SRC, f), path.join(OUT, '1600', f.replace('.png', '.avif')))]));
 }
 
 // Posiciones de las piezas en cada cuadro (las genera tools/dev/frames.html con las mismas cámaras).
