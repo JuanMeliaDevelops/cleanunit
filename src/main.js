@@ -1022,6 +1022,8 @@ function draw(f, p) {
   g.clearRect(0, 0, pw, ph);
   // Un solo cuadro por vez, nítido: hay tantos cuadros (FPT) que el giro se ve continuo sin fundir dos imágenes.
   g.drawImage(im, 0, 0, pw, ph);
+  // Foto en alta calidad (parada, rueda quieta o cuadro de 2560) en una pantalla de densidad común: enfoque suave.
+  box.classList.toggle('crisp', pw / rect.w < 1.6 && (im === still || (wh && wh.hd) || (hd.f === f && im === hd.im)));
   if (still && im === still && STILL_AT[sf] === 'display') drawPress(pw, ph, still);
   if (still && im === still && STILL_AT[sf] === 'rear') drawPower(pw, ph);
   if (!bootAt) bootAt = performance.now() + BOOT_MS;

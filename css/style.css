@@ -87,6 +87,9 @@ p { margin: 0; }
 .stage.drawn .poster { visibility: hidden; transition: visibility 0s .8s; }
 /* Abrió en otro punto del recorrido: sin foto de espera y sin fundido (serían dos ángulos superpuestos). */
 .stage.snap .poster { visibility: hidden; transition: none; }
+/* Quieto sobre una foto en alta calidad, en pantallas de densidad común: el navegador la achica con un filtro algo
+   blando (≈12 % menos nítido que Lanczos); un enfoque suave (3×3) lo compensa. Lo hace la placa de video. */
+.box.crisp canvas { filter: url(#crisp); }
 .stage.snap .box canvas { transition: none; }
 .loading { position: absolute; left: 50%; bottom: 36px; width: 120px; height: 1px; background: #2a2a2c; transform: translateX(-50%); overflow: hidden; }
 .loading i { position: absolute; inset: 0; width: 40%; background: var(--ink); animation: load 1.1s ease-in-out infinite; }
