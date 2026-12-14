@@ -74,14 +74,15 @@ if (process.argv[2] === '--rest') {
 }
 
 if (process.argv[2] === '--press') {
-  // Teclas y perilla de la vista de arriba (MODE = "press", CU_WIDTH=3840): <carpeta>/press/key-1 … mode y knob-00 … knob-11.
-  // knob-00 es el producto quieto: pasa a ser la foto 4K del display, así los pedazos calzan justo (misma luz y ruido).
+  // Teclas de la vista de arriba (MODE = "press", CU_WIDTH=3840): <carpeta>/press/key-1 … mode, y base (o knob-00) = el producto quieto.
+  // La base: pasa a ser la foto 4K del display, así los pedazos calzan justo (misma luz y ruido).
   // De cada estado se recorta solo lo que cambia (con borde difuminado) → assets/frames/press/<nombre>.webp,
   // y el lugar de cada pedazo (fracciones del cuadro) va a frames.json (press).
   const src = path.resolve(process.argv[3]);
   const W = 2880, PAD = 14, FEATHER = 10;
   const raw = async (f) => (await sharp(path.join(src, f + '.png')).resize(W).ensureAlpha().raw().toBuffer({ resolveWithObject: true }));
-  const base = await raw('knob-00');
+  const BASE = fs.existsSync(path.join(src, 'base.png')) ? 'base' : 'knob-00';
+  const base = await raw(BASE);
   const H = base.info.height;
   const box = (bufs) => {
     let x0 = W, y0 = H, x1 = -1, y1 = -1;
@@ -120,11 +121,11 @@ if (process.argv[2] === '--press') {
   const kb = await Promise.all(knobs.map(async (k) => (await raw(k)).data));
   const kr = box(kb.slice(1));
   if (kr) { await Promise.all(kb.map((b, i) => patch(b, kr, knobs[i]))); rects.knob = kr; }
-  await sharp(path.join(src, 'knob-00.png')).resize(W).webp({ quality: 86, alphaQuality: 75, effort: 6 }).toFile(path.join(OUT, 'still', 'display.webp'));
+  await sharp(path.join(src, BASE + '.png')).resize(W).webp({ quality: 86, alphaQuality: 75, effort: 6 }).toFile(path.join(OUT, 'still', 'display.webp'));
   const f = path.join(OUT, 'frames.json');
   const j = JSON.parse(fs.readFileSync(f, 'utf8'));
   const frac = ([x, y, w, h]) => [x / W, y / H, w / W, h / H].map((v) => +v.toFixed(5));
-  j.press = { rects: Object.fromEntries(Object.entries(rects).map(([k, r]) => [k, frac(r)])), knobN: knobs.length, knobStep: 180 / knobs.length, knobSign: j.press?.knobSign ?? 1 };
+  j.press = { rects: Object.fromEntries(Object.entries(rects).map(([k, r]) => [k, frac(r)])), knobN: knobs.length, knobStep: knobs.length ? 180 / knobs.length : 0 };
   fs.writeFileSync(f, JSON.stringify(j));
   console.log('press:', Object.keys(rects).join(' '), `${kbOf(dest)} KB`);
   bump();

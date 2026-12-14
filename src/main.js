@@ -680,9 +680,10 @@ $$('[data-eject]').forEach((b) => b.addEventListener('click', eject));
 sync();
 
 // ---------- Teclas y perilla sobre la foto de arriba ----------
-// Pedazos de un render 4K de la misma cámara (assets/frames/press, tools/frames.mjs --press): cada tecla hundida
-// y la perilla cada 15°. Se dibujan sobre la foto quieta del display: al tocar, la tecla baja y vuelve;
-// al cambiar la dosis, la perilla gira hasta su lugar, para un lado o para el otro.
+// Teclas: pedazos de un render 4K de la misma cámara (assets/frames/press, tools/frames.mjs --press) con cada tecla
+// hundida; al tocar, la tecla baja y vuelve. Perilla: el dial redondo (aro y barra) se gira sobre la foto 4K
+// hasta la dosis nueva, para un lado o para el otro (la foto es la dosis media).
+const DIAL = { x: 0.42066, y: 0.65278, r: 0.0309 }; // centro y radio del dial en la foto (fracciones del cuadro)
 const PRESS_MS = [60, 120, 140]; // bajar, quedarse abajo, volver
 const pressAt = {};
 const pressImgs = {};
@@ -697,15 +698,14 @@ function pressKey(action, arg) {
 function loadPress() {
   if (loadPress.done || !D.press) return;
   loadPress.done = true;
-  const files = [...Object.keys(D.press.rects).filter((k) => k !== 'knob'), ...Array.from({ length: D.press.knobN }, (_, i) => 'knob-' + String(i).padStart(2, '0'))];
-  for (const file of files) {
+  for (const file of Object.keys(D.press.rects)) {
     const im = new Image();
     im.decoding = 'async';
     im.onload = () => { pressImgs[file] = im; dirty = true; };
     im.src = `/assets/frames/press/${file}.webp${qv()}`;
   }
 }
-function drawPress(pw, ph) {
+function drawPress(pw, ph, still) {
   const R = D.press?.rects;
   if (!R) return;
   loadPress();
@@ -724,8 +724,8 @@ function drawPress(pw, ph) {
     put(k, R[k], t < d ? t / d : t < d + h ? 1 : 1 - (t - d - h) / u);
     dirty = true;
   }
-  // La perilla sigue a la dosis (la foto quieta es la dosis media): gira rápido y frena al llegar.
-  const goal = (D.press.knobSign || 1) * 270 * (ui.dose - 0.45);
+  // La perilla sigue a la dosis: gira rápido y frena al llegar.
+  const goal = 270 * (ui.dose - 0.45);
   const dt = Math.min(64, now - (knobT || now));
   knobT = now;
   if (knobShown === null) knobShown = goal;
@@ -734,10 +734,16 @@ function drawPress(pw, ph) {
     knobShown += Math.sign(diff) * Math.min(Math.abs(diff), Math.max(Math.abs(diff) * dt / 90, dt * 0.08));
     dirty = true;
   } else knobShown = goal;
-  const n = D.press.knobN, st = (((knobShown % 180) + 180) % 180) / D.press.knobStep;
-  const i0 = Math.floor(st), a = st - i0;
-  const name = (i) => 'knob-' + String(i % n).padStart(2, '0');
-  if (i0 % n || a > 0.01) { put(name(i0), R.knob, 1); put(name(i0 + 1), R.knob, a); }
+  if (Math.abs(knobShown) < 0.05) return;
+  const cx = DIAL.x * pw, cy = DIAL.y * ph;
+  g.save();
+  g.beginPath();
+  g.arc(cx, cy, DIAL.r * pw, 0, Math.PI * 2);
+  g.clip();
+  g.translate(cx, cy);
+  g.rotate((knobShown * Math.PI) / 180);
+  g.drawImage(still, -cx, -cy, pw, ph);
+  g.restore();
 }
 
 // ---------- Dibujo ----------
@@ -762,7 +768,7 @@ function draw(f, p) {
     g.drawImage(B, 0, 0, pw, ph);
     g.globalAlpha = 1;
   } else g.drawImage(im, 0, 0, pw, ph);
-  if (still && im === still && STILL_AT[sf] === 'display') drawPress(pw, ph);
+  if (still && im === still && STILL_AT[sf] === 'display') drawPress(pw, ph, still);
   stage.classList.add('drawn');
 }
 
