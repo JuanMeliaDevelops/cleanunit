@@ -87,6 +87,8 @@ export const CALLOUTS = {
     { text: 'PUSH', from: ['push'], to: [0.53, 0.7], pill: true },
   ],
   display: [
+    // DOSE impreso en el panel casi no se lee desde arriba (el reflejo lo lava): etiqueta propia, como en la vista en perspectiva.
+    { text: 'DOSE', from: ['dose'], to: [0.419, 0.57], pill: true },
     { text: 'STATUS LED', from: ['led'], to: [0.385, 0.09], pill: true },
     { text: 'DOSE REGULATOR', from: ['doseBar'], to: [0.51, 0.09], pill: true },
     { text: 'DISPENSE ANIMATION', from: ['moo'], to: [0.68, 0.1], pill: true },

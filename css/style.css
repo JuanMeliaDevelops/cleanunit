@@ -384,12 +384,13 @@ p { margin: 0; }
   .top { gap: 14px; padding: 14px 18px; }
   .top nav { display: none; }
   .top .by { margin-left: auto; border: 0; padding: 0; font-size: 12px; }
-  .step { min-height: 125vh; justify-content: flex-end !important; padding: 0 20px 7vh !important; gap: 14px; }
+  /* Más alto que en compu: en el celular se scrollea rápido, así cada plano dura más y el giro va más lento. */
+  .step { min-height: 175vh; justify-content: flex-end !important; padding: 0 20px 7vh !important; gap: 14px; }
   .step[data-side='right'] { align-items: flex-start; }
   .step > *, .step[data-side='right'] > * { width: auto; max-width: none; }
   .step:not(.step--hero) > :first-child { margin-top: auto; }
   /* Fondo degradado detrás de cada texto (también el título): se lee aunque pase por encima del producto. */
-  .step:not(.step--hero) { background: linear-gradient(to top, var(--bg) 0, rgba(11,11,12,.94) 30%, transparent 48%); }
+  .step:not(.step--hero) { background: linear-gradient(to top, var(--bg) 0, rgba(11,11,12,.94) 37vh, transparent 60vh); }
   .step--hero { background: linear-gradient(to top, var(--bg) 0, rgba(11,11,12,.9) 22%, transparent 38%); }
   .step h2 { font-size: 34px; }
   .step--hero { min-height: 100vh; min-height: 100svh; align-items: flex-start !important; padding-bottom: 9vh !important; }
@@ -414,7 +415,7 @@ p { margin: 0; }
   .process li { grid-template-columns: 1fr; gap: 14px; }
   .specs, .specs .cols { grid-template-columns: 1fr; }
   .play { inset: auto 10px 10px auto; padding: 8px 12px; font-size: 12px; }
-  .step.step--mark { min-height: 110vh; padding: 0 !important; background: none; }
+  .step.step--mark { min-height: 150vh; padding: 0 !important; background: none; }
   .duo-body { padding: 0 20px 5vh; gap: 12px; background: linear-gradient(to top, var(--bg) 0, rgba(11,11,12,.94) 46%, transparent 60%); }
   .duo-body .try { display: none; }
   .duo-body > * { max-width: none; }

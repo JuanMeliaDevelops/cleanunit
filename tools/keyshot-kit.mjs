@@ -276,23 +276,35 @@ elif MODE == "eject":
     KNOB_PUSH = opt("CU_KNOB_PUSH", 2, int)     # cuadros del apretado
     TURN_ONLY = opt("CU_EJECT_TURN_ONLY", 0, int) # 1 = solo el giro (con CU_KNOB_STEP=1 y 4K: fotos de la rueda quieta en II y III)
     KNOB_MM = opt("CU_KNOB_MM", 3.0, float)
+    SKIP_TURN = opt("CU_EJECT_SKIP_TURN", 0, int) # 1 = no vuelve a renderizar los cuadros del giro (ya están)
     EJECT_VIEWS = [v for v in opt("CU_EJECT_VIEWS", "side,back").split(",") if v]
     knobs = [n for n in lux.getSceneTree().find(name="Boton eyect") if not n.isHidden()] or list(lux.getSceneTree().find(name="Boton eyect"))
     knob = knobs[0]
     wheel = [c for c in knob.getChildren() if c.getName() == "Cuerpo2"][0]   # la rueda moleteada: su centro está sobre el eje
     PIVOT = vec(wheel.getCenter())
+    # Al apretar se hunde solo el plástico blanco (la paleta y la tapa de adentro); el aro de aluminio queda fijo.
+    def is_white(n):
+        try:
+            return "white" in (n.getMaterial() or "").lower()
+        except Exception:
+            return False
+    whites = [c for c in knob.getChildren() if c is not wheel and c.getName() != "Cuerpo2"]
+    whites += [c for c in wheel.getChildren() if is_white(c)]
+    print("piezas blancas:", [(w.getName(), w.getMaterial() if hasattr(w, "getMaterial") else "") for w in whites])
     def tr(n, v):
         n.applyTransform(luxmath.Matrix().makeIdentity().translate(luxmath.Vector(tuple(v))))
-    def effect():
-        # Cuánto se mueve el centro de la rueda en la escena por cada milímetro en cada eje propio de la pieza.
+    def effect(n=None, ref=None):
+        # Cuánto se mueve el centro de ref en la escena por cada milímetro en cada eje propio de la pieza n.
+        n = n or knob
+        ref = ref or (wheel if n is knob else n)
         cols = []
         for kk in range(3):
             v = [0.0, 0.0, 0.0]
             v[kk] = 1.0
-            c0 = vec(wheel.getCenter())
-            tr(knob, v)
-            c1 = vec(wheel.getCenter())
-            tr(knob, [-x for x in v])
+            c0 = vec(ref.getCenter())
+            tr(n, v)
+            c1 = vec(ref.getCenter())
+            tr(n, [-x for x in v])
             cols.append([c1[ii] - c0[ii] for ii in range(3)])
         return cols
     def solve(cols, d):
@@ -308,14 +320,15 @@ elif MODE == "eject":
                 M[r][c] = d[r]
             out.append(det(M) / D)
         return out
-    def place(target):
-        # Lleva el centro de la rueda al punto target (en la escena), sin girarla.
+    def place(target, n=None):
+        # Lleva el centro de la rueda (o de la pieza n) al punto target (en la escena), sin girarla.
+        ref = n or wheel
         for _ in range(3):
-            c = vec(wheel.getCenter())
+            c = vec(ref.getCenter())
             d = [target[ii] - c[ii] for ii in range(3)]
             if max(abs(x) for x in d) < 0.005:
                 return
-            tr(knob, solve(effect(), d))
+            tr(n or knob, solve(effect(n, n), d))
     def turn(deg):
         # Giro alrededor del eje de la rueda (eje x de la escena); después se la devuelve a su lugar.
         # Negativo = de I hacia II y III (horario visto desde afuera).
@@ -329,7 +342,9 @@ elif MODE == "eject":
         for k in EJECT_CAPS:
             cap = caps[k - 1]
             i = 0
-            def shot():
+            def shot(turning=False):
+                if turning and SKIP_TURN:
+                    return
                 render(os.path.join(OUT, "eject", "%s-c%d-%02d.png" % (view, k, i)), SAMPLES)
             target = -90.0 * (k - 1)
             n_turn = KNOB_STEP * (k - 1)
@@ -340,16 +355,16 @@ elif MODE == "eject":
                 turn(want - turned)
                 turned = want
                 i += 1
-                shot()
+                shot(True)
             if TURN_ONLY:
                 turn(-turned)
                 place(PIVOT)
                 continue
-            pushed = 0.0
+            rest = [vec(w.getCenter()) for w in whites]
             for j in range(1, KNOB_PUSH + 1):
                 want = KNOB_MM * j / float(KNOB_PUSH)
-                place([PIVOT[0] + push_dir * want, PIVOT[1], PIVOT[2]])
-                pushed = want
+                for w, c in zip(whites, rest):
+                    place([c[0] + push_dir * want, c[1], c[2]], w)
                 i += 1
                 shot()
             at = 0.0
@@ -363,7 +378,8 @@ elif MODE == "eject":
                     shot()
             print("eject", view, k, "cuadros", i, "giro", turned, "subió", round(at, 1))
             move(cap, -at)
-            place(PIVOT)
+            for w, c in zip(whites, rest):
+                place(c, w)
             turn(-turned)
             place(PIVOT)
 

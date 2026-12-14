@@ -107,18 +107,23 @@ function nearest(f) {
 
 // ---------- Progreso: cada texto tiene su punto del recorrido (data-p) ----------
 function progress() {
-  const mid = innerHeight * 0.5;
+  // Cada texto tiene una posición en la que su plano queda quieto (0 = justo ahí; negativo = ya pasó).
+  // En compu: el centro del texto en el medio de la pantalla. En el celular el texto (con sus botones) va abajo de todo
+  // y el producto arriba: el plano queda quieto alrededor del momento en que el final del bloque llega al pie de la pantalla.
+  const mob = isMobile(), H = innerHeight;
+  const pos = (el) => {
+    const r = el.getBoundingClientRect();
+    const last = mob ? el.lastElementChild : null;
+    if (last && last.offsetHeight) return last.getBoundingClientRect().bottom - H * 0.93;
+    return r.top + r.height / 2 - H * 0.5;
+  };
+  const P = steps.map(pos);
   let idx = 0;
-  for (let i = 0; i < steps.length; i++) {
-    const r = steps[i].getBoundingClientRect();
-    if (r.top + r.height / 2 <= mid) idx = i;
-  }
-  const a = steps[idx].getBoundingClientRect();
-  const b = steps[idx + 1]?.getBoundingClientRect();
-  if (!b) return stepP[idx];
-  const ca = a.top + a.height / 2, cb = b.top + b.height / 2;
-  const t = clamp((mid - ca) / (cb - ca));
-  const hold = 0.18; // se queda quieto en cada plano; los cuadros ya traen la aceleración
+  for (let i = 0; i < steps.length; i++) if (P[i] <= 0) idx = i;
+  if (idx + 1 >= steps.length) return stepP[idx];
+  const span = P[idx + 1] - P[idx];
+  const t = span > 1 ? clamp(-P[idx] / span) : 1;
+  const hold = mob ? 0.36 : 0.18; // se queda quieto en cada plano (en el celular más, para leer y llegar a los botones)
   return lerp(stepP[idx], stepP[idx + 1], clamp((t - hold) / (1 - 2 * hold)));
 }
 const viewLerp = (p, key) => {
@@ -126,6 +131,21 @@ const viewLerp = (p, key) => {
   const A = VIEWS[ORDER[i]][key], B = VIEWS[ORDER[i + 1]][key];
   return Array.isArray(A) ? A.map((v, k) => lerp(v, B[k], t)) : lerp(A, B, t);
 };
+
+// En el celular, paradas a mitad de camino entre dos vistas (p con decimales): dónde está el centro del producto
+// en el cuadro (fx) y cuánto más grande se lo muestra (zoom). En 01 (p 0.5) el producto está a la izquierda del cuadro.
+const MOBILE_MID = { 0.5: { fx: 0.37, zoom: 1 } };
+function mobileAt(p) {
+  const i = Math.min(Math.floor(p), ORDER.length - 2);
+  const A = { fx: VIEWS[ORDER[i]].mfx, zoom: 1 }, B = { fx: VIEWS[ORDER[i + 1]].mfx, zoom: 1 };
+  for (const [k, M] of Object.entries(MOBILE_MID)) {
+    const m = +k;
+    if (m <= i || m >= i + 1) continue;
+    const [a, b, t] = p <= m ? [A, M, ease(clamp((p - i) / (m - i)))] : [M, B, ease(clamp((p - m) / (i + 1 - m)))];
+    return { fx: lerp(a.fx, b.fx, t), zoom: lerp(a.zoom, b.zoom, t) };
+  }
+  return { fx: viewLerp(p, 'mfx'), zoom: 1 };
+}
 
 // Corrimiento horizontal del cuadro en compu, por tramos suaves entre los puntos de SHIFT.
 function shiftAt(p) {
@@ -153,8 +173,10 @@ function placeBox(p) {
     // así las teclas y la rueda no quedan debajo del texto y se pueden tocar.
     const top = duoTop();
     if (top < H) h = Math.max(W / ASPECT, Math.min(h, top - 10 - y));
+    const m = mobileAt(p);
+    h *= m.zoom;
     w = h * ASPECT;
-    x = clamp(W / 2 - viewLerp(p, 'mfx') * w, W - w, 0);
+    x = clamp(W / 2 - m.fx * w, W - w, 0);
   } else {
     w = Math.max(W, H * ASPECT);
     h = w / ASPECT;
@@ -691,7 +713,7 @@ addEventListener('resize', () => (dirty = true));
     loadFrames();
     setStatus(ready());
     stage.classList.add('ready');
-    if (location.search.includes('debug')) window.__cu = { update, D, bmps, blobs, ejImgs, wheelImage, act, control, ui, level, sounds, goto: (i) => steps[i].scrollIntoView({ block: 'center' }) };
+    if (location.search.includes('debug')) window.__cu = { update, progress, D, bmps, blobs, ejImgs, wheelImage, act, control, ui, level, sounds, goto: (i) => steps[i].scrollIntoView({ block: 'center' }) };
     requestAnimationFrame(frame);
   } catch (err) {
     console.error(err);

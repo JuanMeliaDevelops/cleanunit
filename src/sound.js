@@ -167,7 +167,27 @@ export function cueSound(text) {
   else if (text.startsWith('TURN THE WHEEL')) sounds.wheel();
 }
 
-// ---------- Música: lofi tranquilo, generado nota por nota ----------
+// ---------- Música ----------
+// Si está assets/audio/music.m4a, suena esa canción en loop: 40 compases (74 BPM, unos 2:10) con un filtro suave
+// (menos agudos, más baja) y un cruce corto en el corte, más 1 s repetido del principio al final, así la canción
+// da vueltas sin pausa mientras la página esté abierta. Si no está, suena el lofi sintetizado de abajo.
+const MUSIC_URL = '/assets/audio/music.m4a';
+const LOOP_S = (40 * 4 * 60) / 74;
+const MUSIC_VOL = 0.3;
+let track = null; // null = sin cargar, false = no hay archivo
+async function loadTrack(c) {
+  if (track) return track;
+  const r = await fetch(MUSIC_URL);
+  if (!r.ok) throw new Error('sin música');
+  const data = await r.arrayBuffer();
+  const buf = await new Promise((ok, no) => c.decodeAudioData(data, ok, no));
+  // El final repite el primer segundo: de 0,5 s a 0,5 s + LOOP_S el audio da la vuelta exacto, aunque el
+  // decodificador sume unos milisegundos de silencio al principio (todo queda corrido igual).
+  track = { buf, start: 0.5, end: 0.5 + LOOP_S };
+  return track;
+}
+
+// Lofi tranquilo, generado nota por nota (respaldo).
 // Acordes de a dos compases (re mayor con séptimas), bajo, arpegio con eco, bombo y platillo suaves y crujido de vinilo.
 const BPM = 78, BEAT = 60 / BPM, STEP = BEAT / 2;
 const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
@@ -181,6 +201,27 @@ let music = null;
 
 export function musicOn() { return !!music; }
 export function startMusic() {
+  const c = audio(); if (!c || music) return;
+  if (track === false) { startSynth(); return; }
+  const bus = gain(0.0001, out);
+  const m = (music = { bus, src: null, timer: 0 });
+  loadTrack(c).then((t) => {
+    if (music !== m) return;
+    const s = c.createBufferSource();
+    s.buffer = t.buf; s.loop = true; s.loopStart = t.start; s.loopEnd = t.end;
+    s.connect(bus);
+    s.start(c.currentTime + 0.05);
+    bus.gain.setValueAtTime(0.0001, c.currentTime);
+    bus.gain.exponentialRampToValueAtTime(MUSIC_VOL, c.currentTime + 3); // entra de a poco
+    m.src = s;
+  }).catch(() => {
+    track = false;
+    if (music !== m) return;
+    bus.disconnect(); music = null;
+    startSynth();
+  });
+}
+function startSynth() {
   const c = audio(); if (!c || music) return;
   const bus = gain(0.0001, out);
   bus.gain.setValueAtTime(0.0001, c.currentTime); // Safari necesita el punto de partida para la rampa
@@ -229,6 +270,7 @@ export function stopMusic() {
   if (!music || !ctx) return;
   const m = music; music = null;
   clearInterval(m.timer);
+  if (m.src) m.src.stop(ctx.currentTime + 1.4);
   m.bus.gain.cancelScheduledValues(ctx.currentTime);
   m.bus.gain.setValueAtTime(m.bus.gain.value, ctx.currentTime);
   m.bus.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 1.2);

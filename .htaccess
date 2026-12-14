@@ -5,6 +5,7 @@
 <IfModule mod_mime.c>
   AddType model/gltf-binary .glb
   AddType font/woff2 .woff2
+  AddType audio/mp4 .m4a
 </IfModule>
 <IfModule mod_expires.c>
   ExpiresActive On
@@ -16,6 +17,7 @@
   ExpiresByType image/jpeg "access plus 30 days"
   ExpiresByType image/svg+xml "access plus 30 days"
   ExpiresByType video/mp4 "access plus 30 days"
+  ExpiresByType audio/mp4 "access plus 30 days"
   ExpiresByType model/gltf-binary "access plus 30 days"
   ExpiresByType font/woff2 "access plus 1 year"
 </IfModule>

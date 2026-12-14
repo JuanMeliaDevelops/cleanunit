@@ -22,7 +22,7 @@ Archivos:
 - `src/main.js`: la web. Elige el cuadro según el scroll, encuadra el plano en la pantalla, dibuja las flechas, apoya el video sobre el display y dispara los clips (`assets/video/clips`).
 - `keyshot/cleanunit_frames.py`: script de KeyShot con la cámara exacta de cada cuadro y de cada macro. Se genera con `npm run keyshot`.
 - `keyshot/cu-studio.hdr`: la luz de estudio. Se genera con `tools/studio-hdr.mjs`. `cu-studio-light.hdr` es la versión clara, para las fotos de color.
-- `src/sound.js`: los sonidos de las teclas (bips cortos de sintetizador) y la música de fondo, sintetizados en el navegador (no hay archivos de audio).
+- `src/sound.js`: los sonidos de las teclas (bips cortos de sintetizador, hechos en el navegador) y la música de fondo. La música es `assets/audio/music.m4a`: 40 compases de Back & Forth (20syl, la del video) más suaves (menos agudos, más baja), con un cruce corto en el corte y 1 s del principio repetido al final, así da vueltas sin pausa mientras la página esté abierta. Si el archivo no está, suena un lofi sintetizado.
 - `src/display.js`: el display en vivo (gel elegido, dosis, modo automático o manual, nivel de cada cápsula), dibujado en SVG sobre el vidrio. Los videos de `assets/video/clips` quedan para encender, dispensar y la cápsula vacía.
 - `keyshot/ESTILO-TE.md`: cómo muestra TE sus productos y qué tomamos.
 - `tools/dev/frames.html` + `src/dev/frames.js`: réplica en three.js para probar planos y generar `frames.json`.
