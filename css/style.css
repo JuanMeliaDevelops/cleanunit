@@ -429,12 +429,14 @@ p { margin: 0; }
   .step > *, .step[data-side='right'] > * { width: auto; max-width: none; }
   .step:not(.step--hero) > :first-child { margin-top: auto; }
   /* Fondo degradado detrás de cada texto (también el título): se lee aunque pase por encima del producto. */
-  .step:not(.step--hero) { background: linear-gradient(to top, var(--bg) 0, rgba(11,11,12,.94) 37vh, transparent 60vh); }
+  /* Degradé sutil detrás del texto (no tapa el render); la sombra de la letra la hace legible sobre el producto claro. */
+  .step:not(.step--hero) { background: linear-gradient(to top, rgba(11,11,12,.9) 0, rgba(11,11,12,.62) 18vh, rgba(11,11,12,.28) 34vh, transparent 50vh); }
+  .step:not(.step--hero) > *, .duo-body > * { text-shadow: 0 1px 14px rgba(0,0,0,.75), 0 0 2px rgba(0,0,0,.5); }
   .step--hero { background: linear-gradient(to top, var(--bg) 0, rgba(11,11,12,.9) 22%, transparent 38%); }
   .step h2 { font-size: 34px; }
   .step--hero { min-height: 100vh; min-height: 100svh; align-items: flex-start !important; padding-bottom: 9vh !important; }
   /* El cuadro termina en un fundido, no en un corte. */
-  .box canvas, .box .poster, .box2 canvas { --mask: linear-gradient(transparent, #000 calc(var(--fade-t, 0) * 14%), #000 78%, transparent); }
+  .box canvas, .box .poster, .box2 canvas { --mask: linear-gradient(transparent, #000 calc(var(--fade-t, 0) * 14%), #000 88%, transparent); }
   .step--hero > * { text-align: left; }
   .step--hero h1 { font-size: 58px; }
   .step--hero .hint { display: none; }
@@ -457,7 +459,7 @@ p { margin: 0; }
   .step.step--mark { min-height: 85vh; padding: 0 !important; background: none; }
   /* 07 sigue en la misma vista que el display: sin tanto recorrido quieto. */
   #action { min-height: 95vh; }
-  .duo-body { padding: 0 20px 5vh; gap: 12px; background: linear-gradient(to top, var(--bg) 0, rgba(11,11,12,.94) 46%, transparent 60%); }
+  .duo-body { padding: 0 20px 5vh; gap: 12px; background: linear-gradient(to top, rgba(11,11,12,.9) 0, rgba(11,11,12,.62) 22%, rgba(11,11,12,.28) 38%, transparent 52%); }
   .duo-body .try { display: none; }
   .duo-body > * { max-width: none; }
   .duo-body h2 { font-size: 30px; }
