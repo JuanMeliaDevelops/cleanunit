@@ -1073,6 +1073,25 @@ function cutAt(p) {
   const r = cutEl.getBoundingClientRect();
   return { p: r.top + r.height / 2 < innerHeight / 2 ? CUT + 1 : CUT };
 }
+// Botones del texto: activos solo donde lo que hacen se ve en el render. La rueda y las cápsulas tienen su animación
+// solo en el cuadro exacto de su vista (side, back); teclas y display se ven del panel a la vista de arriba; la demo
+// completa, en el display desde arriba. Fuera de ahí quedan grises y no se pueden apretar (al volver se encienden).
+const decks = [
+  { el: $('.step[data-p="1"] .deck'), on: (p, f) => f === KEYF[pOf('side')] },
+  { el: $('.step[data-p="2"] .deck'), on: (p, f) => f === KEYF[pOf('back')] },
+  { el: $('.duo .deck'), on: (p) => p >= pOf('panel') - 0.04 && p <= pOf('display') + 0.04 },
+  { el: $('#action .play')?.parentElement, on: (p) => Math.abs(p - pOf('display')) <= 0.12 },
+].filter((d) => d.el).map((d) => ({ ...d, btns: $$('button', d.el), state: null }));
+function syncDecks(p, f) {
+  for (const d of decks) {
+    // Mientras corre la demo completa su botón sigue activo (sirve para frenarla).
+    const on = d.on(p, f) || (playing === 'full' && d.btns.some((b) => b.dataset.act === 'full'));
+    if (on === d.state) continue;
+    d.state = on;
+    d.el.classList.toggle('off', !on);
+    for (const b of d.btns) b.disabled = !on;
+  }
+}
 function update() {
   const target = progress();
   const now = performance.now(), dt = Math.min(64, now - (lastT || now));
@@ -1095,6 +1114,7 @@ function update() {
   placeHotspots(p, f);
   placePower(p);
   placeLeds(f);
+  syncDecks(p, f);
   if (ui.gel !== 1 && !playing && !wq && (selAt === null || Math.abs(p - selAt) > 0.75)) {
     ui.gel = 1; selAt = null;
     if (!stage.classList.contains('live')) setStatus(ready());

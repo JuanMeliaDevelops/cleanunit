@@ -195,7 +195,7 @@ p { margin: 0; }
    tapa todo, el producto pasa a la vista de abajo, y al seguir bajando la franja se va y deja ver el render siguiente. */
 /* Franja del 80% de la pantalla: cambia a la vista de abajo cuando su centro pasa el medio; en ese momento las dos
    tiras que quedan a la vista (arriba y abajo) están vacías en las dos vistas, así el cambio no se ve. */
-.cut { height: 25vh; height: 25svh; background: var(--bg); }
+.cut { height: 30vh; height: 30svh; background: var(--bg); }
 .step[data-side='right'] { align-items: flex-end; }
 .step[data-side='right'] > * { width: 380px; max-width: 100%; }
 .step h2 { font-size: clamp(36px, 4vw, 62px); line-height: 1; letter-spacing: -.02em; }
@@ -252,6 +252,11 @@ p { margin: 0; }
 .deck button:hover { border-color: var(--ink); }
 .deck button:active { transform: translateY(1px); }
 .deck button.orange { background: var(--orange); border-color: var(--orange); color: #fff; }
+/* Fuera de la vista donde se ven en el render: grises y apagados. */
+.deck button, .step .play { transition: opacity .25s, filter .25s, background-color .25s, border-color .25s; }
+.deck.off button, .off > .play { opacity: .32; filter: grayscale(1); cursor: not-allowed; }
+.deck.off button:hover { border-color: inherit; }
+.deck.off button:active, .off > .play:active { transform: none; }
 .deck button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #111; }
 .deck button[data-gel][aria-pressed='true'] { background: var(--orange); border-color: var(--orange); color: #fff; }
 
