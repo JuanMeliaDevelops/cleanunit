@@ -304,13 +304,26 @@ p { margin: 0; }
 .music[aria-pressed='true'] .eq i:nth-child(3) { animation-delay: -.6s; }
 .music[aria-pressed='true'] .eq i:nth-child(4) { animation-delay: -.15s; }
 @keyframes eq { 0%, 100% { height: 4px; } 50% { height: 16px; } }
-/* Volumen: línea naranja fina a la izquierda del botón de música; la parte llena es el nivel. */
+/* Volumen: línea naranja vertical a la derecha del botón de música (la parte llena es el nivel). Aparece solo con la
+   música sonando y el mouse sobre el botón o la línea; al salir tarda medio segundo en irse, así se puede pasar del
+   botón a la línea. Es un control horizontal girado: su caja de 72×22 queda en vertical, centrada 17 px a la derecha
+   del borde del botón (6 px de aire) y a la altura de su centro. */
 .vol {
-  position: fixed; z-index: 30; right: calc(var(--pad) + 52px + 12px); bottom: calc(96px + 26px - 11px);
+  position: fixed; z-index: 30; right: calc(var(--pad) - 53px); bottom: calc(96px + 26px - 11px);
   width: 72px; height: 22px; margin: 0; padding: 0; background: none; cursor: pointer;
-  -webkit-appearance: none; appearance: none; opacity: .55; transition: opacity .3s;
+  -webkit-appearance: none; appearance: none; transform: rotate(-90deg);
+  opacity: 0; visibility: hidden; transition: opacity .25s .5s, visibility 0s .75s;
 }
-.vol:hover, .vol:focus-visible, .music[aria-pressed='true'] ~ .vol, .vol:active { opacity: 1; }
+.music[aria-pressed='true']:hover ~ .vol, .music[aria-pressed='true']:focus-visible ~ .vol,
+.music[aria-pressed='true'] ~ .vol:hover, .music[aria-pressed='true'] ~ .vol:focus-visible, .music[aria-pressed='true'] ~ .vol:active {
+  opacity: 1; visibility: visible; transition: opacity .2s, visibility 0s;
+}
+/* Con el mouse encima se nota: la línea se engrosa y el punto crece. */
+.vol:hover::-webkit-slider-runnable-track, .vol:active::-webkit-slider-runnable-track { height: 3px; }
+.vol:hover::-webkit-slider-thumb, .vol:active::-webkit-slider-thumb { transform: scale(1.35); margin-top: -3.5px; }
+.vol:hover::-moz-range-thumb, .vol:active::-moz-range-thumb { transform: scale(1.35); }
+.vol:hover::-moz-range-track, .vol:hover::-moz-range-progress { height: 3px; }
+.vol::-webkit-slider-thumb { transition: transform .15s; }
 .vol:focus { outline: none; }
 .vol:focus-visible { outline: 1px solid rgba(236, 91, 37, .6); outline-offset: 4px; border-radius: 4px; }
 .vol::-webkit-slider-runnable-track { height: 2px; border-radius: 2px; background: linear-gradient(to right, var(--orange) var(--v, 75%), rgba(236, 91, 37, .25) var(--v, 75%)); }
