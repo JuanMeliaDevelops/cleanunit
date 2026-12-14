@@ -1,7 +1,7 @@
 // Recorrido por scroll con cuadros renderizados en KeyShot (fondo transparente, 16:9, a pantalla completa):
 // el scroll elige el cuadro, detrás va un charco de luz que sigue al producto, las flechas salen de la posición
 // guardada de cada pieza y el video de la interfaz se apoya sobre el display. Las teclas disparan cada animación.
-import { VIEWS, ORDER, FPT, KEYF, frameOf, ASPECT, CALLOUTS, HOTSPOTS, SHIFT, STOPS, ACTION_TO } from './views.js';
+import { VIEWS, ORDER, FPT, KEYF, frameOf, ASPECT, CALLOUTS, HOTSPOTS, SHIFT, STOPS, FIT } from './views.js';
 import { sounds, cueSound, startMusic, stopMusic, musicOn, level } from './sound.js';
 import { mountDisplay, render as renderUI, state as ui, doseName, cost } from './display.js';
 
@@ -21,7 +21,6 @@ const svg = $('.box .callouts svg');
 const labelsEl = $('.box .callouts .labels');
 const disp = $('.box .disp');
 const action = $('.disp .action');
-const actionEl = $('#action'); // la sección 07 (see it in action)
 const statusEl = $('.stage .status');
 const steps = $$('.step[data-p]');
 const stepP = steps.map((s) => +s.dataset.p);
@@ -143,18 +142,26 @@ const viewLerp = (p, key) => {
 };
 
 // En el celular, paradas a mitad de camino entre dos vistas (p con decimales): dónde está el centro del producto
-// en el cuadro (fx) y cuánto más grande se lo muestra (zoom). En 01 (p 0.5) el producto está a la izquierda del cuadro.
-const MOBILE_MID = { 0.5: { fx: 0.37, zoom: 1 } };
-function mobileAt(p) {
+// en el cuadro (fx) y cuánto más grande se lo muestra (zoom). En 01 (p 0.5) el producto está en el medio del cuadro.
+const MOBILE_MID = { 0.5: { fx: 0.495, zoom: 1, fade: 0, fadeT: 0 } };
+// Cada vista en el celular: si el producto es más ancho que la pantalla, se achica hasta entrar (con un margen)
+// y se centra; si además está cortado abajo, ese borde se esfuma.
+function mobileView(v, W, w0) {
+  const V = VIEWS[v], [x0, x1, cut] = V.bx || [0, 0];
+  const zoom = V.bx ? Math.min(1, (W - 24) / ((x1 - x0) * w0)) : 1;
+  return { fx: zoom < 1 ? (x0 + x1) / 2 : V.mfx, zoom, fade: zoom < 1 && cut & 1 ? 1 : 0, fadeT: zoom < 1 && cut & 2 ? 1 : 0 };
+}
+function mobileAt(p, W, w0) {
   const i = Math.min(Math.floor(p), ORDER.length - 2);
-  const A = { fx: VIEWS[ORDER[i]].mfx, zoom: 1 }, B = { fx: VIEWS[ORDER[i + 1]].mfx, zoom: 1 };
+  const A = mobileView(ORDER[i], W, w0), B = mobileView(ORDER[i + 1], W, w0);
   for (const [k, M] of Object.entries(MOBILE_MID)) {
     const m = +k;
     if (m <= i || m >= i + 1) continue;
     const [a, b, t] = p <= m ? [A, M, ease(clamp((p - i) / (m - i)))] : [M, B, ease(clamp((p - m) / (i + 1 - m)))];
-    return { fx: lerp(a.fx, b.fx, t), zoom: lerp(a.zoom, b.zoom, t) };
+    return { fx: lerp(a.fx, b.fx, t), zoom: lerp(a.zoom, b.zoom, t), fade: lerp(a.fade, b.fade, t), fadeT: lerp(a.fadeT, b.fadeT, t) };
   }
-  return { fx: viewLerp(p, 'mfx'), zoom: 1 };
+  const t = ease(clamp(p - i));
+  return { fx: lerp(A.fx, B.fx, t), zoom: lerp(A.zoom, B.zoom, t), fade: lerp(A.fade, B.fade, t), fadeT: lerp(A.fadeT, B.fadeT, t) };
 }
 
 // Corrimiento horizontal del cuadro en compu, por tramos suaves entre los puntos de SHIFT.
@@ -176,14 +183,30 @@ function duoTop() {
   for (const e of duoEls) { const r = e.getBoundingClientRect(); if (r.height) t = Math.min(t, r.top + 2 * Math.max(0, -bodyTop)); }
   return t;
 }
-// Cuánto se llegó a 07 (see it in action), en compu: 0 en 06, 1 con 07 en pantalla.
-const actionT = () => (isMobile() ? 0 : ease(clamp((innerHeight * 0.95 - actionEl.getBoundingClientRect().top) / (innerHeight * 0.5))));
-// 07 en compu: se acerca al panel (display + teclas), sin la base, entre el texto y el borde derecho.
-// Bordes del panel en la foto de arriba (fracciones del cuadro), medidos en still/display.webp.
-const PANEL = { x0: 0.35, x1: 0.8, y0: 0.11, y1: 0.835 };
+// En compu, cuánto se achica el cuadro y a qué altura va en cada parada (FIT en views.js), según la pantalla.
+// Los planos con el producto entero (box) entran completos entre el encabezado y el borde de abajo.
+const FIT_K = [...new Set([...ORDER.map((_, i) => i), ...Object.keys(FIT).map(Number)])].sort((a, b) => a - b);
+function fitOf(k, H, h) {
+  const F = FIT[k] || {}, ft = 84, fb = H - 28;
+  if (F.box) {
+    const [b0, b1] = F.box, s = Math.min(1, (fb - ft) / (h * (b1 - b0))) * (F.s ?? 1);
+    return { s, y: (ft + fb) / 2 - ((b0 + b1) / 2) * h * s, fade: 0, sp: F.span ? 1 : 0, span: F.span };
+  }
+  // Cortado arriba y abajo (primer plano): se achica con el borde de arriba bajo el encabezado y el de abajo esfumado.
+  if (F.top != null) return { s: 1, y: Math.max((H - h) / 2, ft - F.top * h), fade: 0, sp: 0 };
+  if (F.s) return { s: F.s, y: 16, fade: 1, sp: 0 };
+  return { s: 1, y: (H - h) / 2, fade: 0, sp: 0 };
+}
+function fitAt(p, H, h) {
+  let i = 0;
+  while (i < FIT_K.length - 2 && p > FIT_K[i + 1]) i++;
+  const a = fitOf(FIT_K[i], H, h), b = fitOf(FIT_K[i + 1], H, h);
+  const t = ease(clamp((p - FIT_K[i]) / (FIT_K[i + 1] - FIT_K[i])));
+  return { s: lerp(a.s, b.s, t), y: lerp(a.y, b.y, t), fade: lerp(a.fade, b.fade, t), sp: lerp(a.sp, b.sp, t), span: a.span || b.span };
+}
 function placeBox(p) {
   const W = innerWidth, H = innerHeight;
-  let w, h, x, y;
+  let w, h, x, y, fade = 0, fadeT = 0;
   if (isMobile()) {
     y = Math.max(44, H * 0.04);
     h = Math.max(H * 0.62, W / ASPECT);
@@ -191,27 +214,35 @@ function placeBox(p) {
     // así las teclas y la rueda no quedan debajo del texto y se pueden tocar.
     const top = duoTop();
     if (top < H) h = Math.max(W / ASPECT, Math.min(h, top - 10 - y));
-    const m = mobileAt(p);
+    const m = mobileAt(p, W, h * ASPECT);
+    y += (h - h * m.zoom) / 2; // más chico: centrado en la misma franja
     h *= m.zoom;
     w = h * ASPECT;
+    fade = m.fade;
+    fadeT = m.fadeT;
     x = clamp(W / 2 - m.fx * w, W - w, 0);
   } else {
     w = Math.max(W, H * ASPECT);
     h = w / ASPECT;
+    const f = fitAt(p, H, h);
+    w *= f.s;
+    h = w / ASPECT;
     x = (W - w) / 2 + shiftAt(p) * W; // el producto se corre al lado libre del texto (SHIFT en views.js)
-    y = (H - h) / 2;
-    const t = ease(clamp(1 - Math.abs(p - pOf('display')))) * actionT();
-    if (t > 0) {
-      const fl = W * 0.37, fr = W - 16, ft = 64, fb = H - 8;
-      const z = Math.max(1, Math.min((fb - ft) / ((PANEL.y1 - PANEL.y0) * h), (fr - fl) / ((PANEL.x1 - PANEL.x0) * w)));
-      const wz = w * z, hz = wz / ASPECT;
-      x = lerp(x, (fl + fr) / 2 - ((PANEL.x0 + PANEL.x1) / 2) * wz, t);
-      y = lerp(y, fb - PANEL.y1 * hz, t);
-      w = lerp(w, wz, t);
-      h = w / ASPECT;
+    y = f.y;
+    fade = f.fade;
+    // Vista de arriba (06/07): producto y etiquetas entre el texto de la izquierda y el borde derecho, en cualquier ancho.
+    if (f.sp > 0) {
+      // l = borde izquierdo del producto en el cuadro: a su izquierda quedan GAP px para las etiquetas.
+      const GAP = 176, [l, r] = f.span, L = Math.max(0, ...duoEls.map((e) => e.getBoundingClientRect().right)) + 16, R = W - 12;
+      const w2 = Math.min(w, (R - L - GAP) / (r - l)), h2 = w2 / ASPECT;
+      const x2 = clamp((W - w2) / 2 + shiftAt(p) * W, L + GAP - l * w2, R - r * w2);
+      const y2 = y + (h - h2) / 2;
+      x = lerp(x, x2, f.sp); y = lerp(y, y2, f.sp); w = lerp(w, w2, f.sp); h = w / ASPECT;
     }
   }
   rect = { x, y, w, h };
+  box.style.setProperty('--fade', fade.toFixed(3));
+  box.style.setProperty('--fade-t', fadeT.toFixed(3));
   box.style.width = w + 'px';
   box.style.height = h + 'px';
   box.style.transform = `translate(${x}px, ${y}px)`;
@@ -267,12 +298,9 @@ function drawCallouts(p, f) {
   const pad = 14;
   const vx0 = -rect.x + pad, vx1 = -rect.x + innerWidth - pad;
   const vy0 = Math.max(-rect.y + 64, pad), vy1 = Math.min(-rect.y + innerHeight, h) - pad;
-  // Cuánto se llegó a 07 (en compu): las etiquetas del display van de su lugar en 06 al de 07.
-  const ta = actionT();
   for (const c of callouts) {
     const o = playing === 'full' ? 0 : clamp(1 - Math.abs(p - c.k) * 5);
-    const at = ta && c.k === pOf('display') && ACTION_TO[c.text];
-    const to = at ? [lerp(c.to[0], at[0], ta), lerp(c.to[1], at[1], ta)] : c.to;
+    const to = c.to;
     c.label.style.opacity = o;
     c.path.style.opacity = o;
     c.dots.forEach((d) => (d.style.opacity = o));
@@ -290,8 +318,14 @@ function drawCallouts(p, f) {
       return boxes.find((r) => L < r.right + m && L + lw > r.left - m && T < r.bottom + m && T + lh > r.top - m);
     };
     let hidden = false;
-    // En compu no se mueven: si un texto les pasa por encima, se esconden un momento.
-    if (!isMobile()) hidden = !!hitAt(lx, ly);
+    // En compu no se mueven: si un texto les pasa por encima, se esconden un momento
+    // (las que van a la izquierda de lo que señalan primero se corren hasta el borde del texto, si ahí entran).
+    if (!isMobile()) {
+      const hit = hitAt(lx, ly);
+      const rx = hit && hit.right + m - rect.x + lw / 2;
+      if (hit && rx + lw / 2 < pts[0][0] - 8 && !hitAt(rx, ly)) lx = rx;
+      else hidden = !!hit;
+    }
     else for (let pass = 0; pass < 4; pass++) {
       const hit = hitAt(lx, ly);
       if (!hit) break;
@@ -314,9 +348,13 @@ function drawCallouts(p, f) {
     boxes.push({ left: L, right: L + lw, top: T, bottom: T + lh });
     let d = '';
     if (pts.length > 1) {
-      const xs = pts.map((q) => q[0]);
-      d += `M${ex},${ly} H${leftOfAnchor ? Math.max(...xs) : Math.min(...xs)}`;
-      for (const [x, y] of pts) d += ` M${x},${ly} V${y}`;
+      // Varias piezas (teclas 1·2·3, cápsulas): las líneas se juntan cerca de las piezas y sale una sola hasta la etiqueta.
+      const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), mx = (x0 + x1) / 2;
+      const up = ly < ys.reduce((a, b) => a + b) / ys.length;
+      const by = up ? Math.min(...ys) - 22 : Math.max(...ys) + 22;
+      d = `M${ex},${ly} H${mx} V${by} M${x0},${by} H${x1}`;
+      for (const [x, y] of pts) d += ` M${x},${by} V${y}`;
     } else {
       const [x, y] = pts[0];
       d = Math.abs(y - ly) < 2 ? `M${ex},${ly} H${x}` : `M${ex},${ly} H${x} V${y}`;
@@ -397,8 +435,12 @@ function sync() {
   renderUI();
   dirty = true; // las lucecitas del panel siguen al gel elegido
 }
+// Dónde se eligió el gel: al alejarse de ahí, todo vuelve al gel 1, que es como están renderizados los cuadros
+// (rueda en I y lucecita 1), así al volver la animación no salta.
+let selAt = null;
 function selectGel(n) {
   ui.gel = n;
+  selAt = lastP;
   sounds.gel(n);
   flash(ui.level[n - 1] ? `GEL ${n} · ${GELS[n - 1]}` : `GEL ${n} · EMPTY · SWAP THE CAPSULE`);
   sync();
@@ -487,7 +529,7 @@ function demoCue(t) {
   else if (t === 'PUSH') hit('push');
   else if ((m = t.match(/^DOSE → (\w+)/))) { ui.dose = DOSES[m[1]]; hit('dose'); }
   else if (t.startsWith('MODE')) { ui.manual = true; hit('mode'); }
-  else if ((m = t.match(/^GEL (\d) · (BLUE|ORANGE|PINK)/))) { ui.gel = +m[1]; hit('gel', ui.gel); }
+  else if ((m = t.match(/^GEL (\d) · (BLUE|ORANGE|PINK)/))) { ui.gel = +m[1]; selAt = lastP; hit('gel', ui.gel); }
   else if (t.endsWith('EMPTY')) ui.level[0] = 0;
   sync();
 }
@@ -906,6 +948,11 @@ function update() {
   placeHotspots(p, f);
   placePower(p);
   placeLeds(f);
+  if (ui.gel !== 1 && !playing && !wq && (selAt === null || Math.abs(p - selAt) > 0.75)) {
+    ui.gel = 1; selAt = null;
+    if (!stage.classList.contains('live')) setStatus(ready());
+    sync();
+  }
   for (const v of EJ_VIEWS) if (Math.abs(p - pOf(v)) < 0.6) loadEject(v);
   stage.dataset.view = ORDER[Math.round(p)];
 }

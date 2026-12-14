@@ -14,7 +14,7 @@ export const FPT = 48; // cuadros por transición entre dos planos
 // pool = charco de luz detrás del producto [x, y, radio] en fracciones del cuadro.
 export const VIEWS = {
   // Hero: 3/4 desde el lado de la rueda y un poco de arriba (se ven el panel, el PUSH naranja, la rueda y el perfil en C).
-  hero:    { az: 40,  el: 18,  d: 0.58, t: [0.02, 0.117, 0],       fov: 30, fx: 0.46, pool: [0.46, 0.8, 0.42] },
+  hero:    { az: 40,  el: 18,  d: 0.58, t: [0.02, 0.117, 0],       fov: 30, fx: 0.46, pool: [0.46, 0.8, 0.42], near: 2.4 },
   side:    { az: 104, el: 10,  d: 0.19, t: [0.06, 0.185, 0.005],   fov: 30, fx: 0.62, pool: [0.62, 0.5, 0.45] },
   back:    { az: 146, el: 22,  d: 0.56, t: [0.02, 0.15, -0.02],   fov: 30, fx: 0.6, mfx: 0.55, pool: [0.6, 0.74, 0.4] },
   rear:    { az: 204, el: 16,  d: 0.15, t: [-0.025, 0.016, -0.058], fov: 30, fx: 0.64, pool: [0.64, 0.62, 0.45] },
@@ -23,6 +23,10 @@ export const VIEWS = {
   display: { az: 0,   el: 70,  d: 0.33, t: [-0.03, 0.205, 0.006], fov: 30, fx: 0.584, pool: [0.57, 0.5, 0.46] },
   colors:  { az: -30, el: 14,  d: 0.95, t: [0, 0.11, 0],          fov: 24, fx: 0.492, pool: [0.48, 0.7, 0.3] },
 };
+// Ancho del producto en cada cuadro [izquierda, derecha, cortado: 1 abajo, 2 arriba, 3 los dos] (medido en las fotos 4K):
+// en el celular el producto se achica hasta entrar entero a lo ancho.
+const BX = { hero: [0.298, 0.63], side: [0.227, 0.883, 3], back: [0.358, 0.691], rear: [0.016, 0.925, 2], under: [0.239, 0.783, 1], panel: [0.013, 0.597, 3], display: [0.348, 0.82], colors: [0.366, 0.619] };
+for (const [k, b] of Object.entries(BX)) VIEWS[k].bx = b;
 export const ORDER = Object.keys(VIEWS);
 // mfx = centro del recorte en el celular, cuando no es el mismo que fx (en el panel, para que entre la rueda de dosis).
 for (const v of Object.values(VIEWS)) v.mfx ??= v.fx;
@@ -31,6 +35,21 @@ for (const v of Object.values(VIEWS)) v.mfx ??= v.fx;
 // [punto del recorrido, corrimiento en fracciones del ancho de la pantalla]. En el celular no se usa.
 // Paradas del recorrido que no son un plano (el texto frena entre dos vistas): también llevan foto 4K.
 export const STOPS = { touch: 0.5 };
+
+// En compu, cómo entra el cuadro en cada parada (p): box = alto del producto en el cuadro [arriba, abajo], para que entre
+// entero entre el encabezado y el borde de abajo; s = achicar más (en los primeros planos, que están cortados, el borde de
+// abajo se esfuma); top = altura del borde de arriba del producto, para bajarlo justo debajo del encabezado. Las paradas que no figuran cubren la pantalla.
+export const FIT = {
+  0: { box: [0.086, 0.95] },
+  0.5: { box: [0.094, 0.99] },
+  // Hands under: el borde de arriba del producto (donde está impreso cleanunit_1) queda bajo el encabezado, a la vista.
+  4: { top: 0.011 },
+  5: { s: 0.84 },
+  // span: [borde izquierdo del producto, borde derecho de las etiquetas] en el cuadro; entre el texto y el producto
+  // queda lugar para las etiquetas de la izquierda.
+  6: { box: [0.114, 0.936], s: 0.82, span: [0.348, 0.95] },
+  7: { box: [0.172, 0.833] },
+};
 
 export const SHIFT = [[0, 0.16], [0.5, 0.14], [1, 0], [4, 0], [5, 0.3], [6, 0.04], [7, 0.08]];
 
@@ -83,33 +102,22 @@ export const CALLOUTS = {
   under: [{ text: 'GEL DISPENSER', from: ['nozzle'], to: [0.86, 0.44] }],
   panel: [
     { text: 'DOSE', from: ['dose'], to: [0.16, 0.25], pill: true },
-    { text: 'GEL SELECT 1 · 2 · 3', from: ['key1', 'key2', 'key3'], to: [0.27, 0.8], pill: true },
+    { text: 'GEL SELECT', from: ['key1', 'key2', 'key3'], to: [0.27, 0.8], pill: true },
     { text: 'MODE', from: ['mode'], to: [0.5, 0.12], pill: true },
     { text: 'PUSH', from: ['push'], to: [0.53, 0.7], pill: true },
   ],
   display: [
-    // DOSE impreso en el panel casi no se lee desde arriba (el reflejo lo lava): etiqueta propia, como en la vista en perspectiva.
-    // La etiqueta tapa justo la palabra DOSE impresa arriba de la perilla.
-    { text: 'DOSE', from: ['dose'], to: [0.42, 0.591], pill: true },
-    { text: 'STATUS LED', from: ['led'], to: [0.385, 0.09], pill: true },
-    { text: 'DOSE REGULATOR', from: ['doseBar'], to: [0.51, 0.09], pill: true },
-    { text: 'DISPENSE ANIMATION', from: ['moo'], to: [0.68, 0.1], pill: true },
-    { text: 'SELECTED GEL', from: ['gel'], to: [0.9, 0.18], pill: true },
-    { text: 'EMPTY GEL', from: ['empty'], to: [0.9, 0.32], pill: true, small: true },
-    { text: 'GEL LEVEL', from: ['level'], to: [0.9, 0.46], pill: true, small: true },
+    // A la altura de lo que señalan, a los costados del producto: líneas rectas que no se cruzan ni tapan lo impreso.
+    { text: 'STATUS LED', from: ['led'], to: [0.24, 0.259], pill: true },
+    { text: 'DOSE REGULATOR', from: ['doseBar'], to: [0.24, 0.42], pill: true },
+    { text: 'DOSE', from: ['dose'], to: [0.24, 0.649], pill: true },
+    { text: 'DISPENSE ANIMATION', from: ['moo'], to: [0.572, 0.07], pill: true },
+    { text: 'SELECTED GEL', from: ['gel'], to: [0.9, 0.297], pill: true },
+    { text: 'EMPTY GEL', from: ['empty'], to: [0.9, 0.382], pill: true, small: true },
+    { text: 'GEL LEVEL', from: ['level'], to: [0.9, 0.47], pill: true, small: true },
   ],
 };
 
-// En 07 (see it in action, el panel visto de cerca) las etiquetas del display se acomodan afuera de la pantalla:
-// arriba, sobre el borde blanco, separadas; nivel y vacío abajo de la pantalla. Al llegar a 07 se deslizan hasta acá.
-export const ACTION_TO = {
-  'STATUS LED': [0.4, 0.163],
-  'DOSE REGULATOR': [0.5, 0.163],
-  'DISPENSE ANIMATION': [0.62, 0.163],
-  'SELECTED GEL': [0.745, 0.163],
-  'EMPTY GEL': [0.655, 0.537],
-  'GEL LEVEL': [0.76, 0.537],
-};
 
 // Teclas que se pueden tocar en el producto (vistas panel y display).
 export const HOTSPOTS = [
@@ -138,8 +146,11 @@ export function cameraOf(v) {
 export function cameraAt(p) {
   const i = Math.min(Math.floor(p), ORDER.length - 2), t = ease(p - i);
   const A = VIEWS[ORDER[i]], B = VIEWS[ORDER[i + 1]];
-  const az = rad(lerpAngle(A.az, B.az, t)), el = rad(lerp(A.el, B.el, t)), d = lerp(A.d, B.d, t);
-  const target = A.t.map((v, k) => lerp(v, B.t[k], t));
+  // near (en la vista de salida): la cámara gira primero de lejos y se acerca recién al final del tramo
+  // (del hero a la rueda: en 01 el producto entra entero). Es la potencia de la curva del acercamiento.
+  const tn = A.near ? Math.pow(t, A.near) : t;
+  const az = rad(lerpAngle(A.az, B.az, t)), el = rad(lerp(A.el, B.el, t)), d = lerp(A.d, B.d, tn);
+  const target = A.t.map((v, k) => lerp(v, B.t[k], tn));
   const fov = lerp(A.fov ?? FOV, B.fov ?? FOV, t);
   const pos = [target[0] + d * Math.cos(el) * Math.sin(az), target[1] + d * Math.sin(el), target[2] + d * Math.cos(el) * Math.cos(az)];
   return { pos, target, fov };

@@ -79,6 +79,8 @@ p { margin: 0; }
 .box { position: absolute; left: 0; top: 0; will-change: transform; }
 .box canvas, .box .poster { position: absolute; inset: 0; width: 100%; height: 100%; }
 .box canvas { opacity: 0; transition: opacity .8s ease; }
+/* Primeros planos achicados en compu (FIT en views.js): el borde de abajo del cuadro, donde el producto está cortado, se esfuma. */
+.box canvas, .box .poster { --mask: linear-gradient(transparent, #000 calc(var(--fade-t, 0) * 14%), #000 calc(100% - var(--fade, 0) * 18%), transparent); -webkit-mask-image: var(--mask); mask-image: var(--mask); }
 .stage.drawn .box canvas { opacity: 1; }
 .stage.drawn .poster { visibility: hidden; transition: visibility 0s .8s; }
 .loading { position: absolute; left: 50%; bottom: 36px; width: 120px; height: 1px; background: #2a2a2c; transform: translateX(-50%); overflow: hidden; }
@@ -184,7 +186,8 @@ p { margin: 0; }
 .step > * { pointer-events: auto; max-width: 380px; }
 /* Corte entre 03 (atrás) y 04 (abajo): una franja del color del fondo sube con el scroll y tapa el producto; mientras
    tapa todo, el producto pasa a la vista de abajo, y al seguir bajando la franja se va y deja ver el render siguiente. */
-.cut { height: 130vh; height: 130svh; background: var(--bg); }
+/* Franja del alto justo de la pantalla: tapa todo un momento y ahí cambia a la vista de abajo. */
+.cut { height: 100vh; height: 100svh; background: var(--bg); }
 .step[data-side='right'] { align-items: flex-end; }
 .step[data-side='right'] > * { width: 380px; max-width: 100%; }
 .step h2 { font-size: clamp(36px, 4vw, 62px); line-height: 1; letter-spacing: -.02em; }
@@ -376,6 +379,9 @@ p { margin: 0; }
 .process figure { margin: 0; background: #fff; border-radius: 8px; overflow: hidden; }
 .process figure.dark { background: #000; }
 .process figure img { width: 100%; }
+/* La lámina original es muy larga: va en un marco que se scrollea por dentro. */
+.process figure.sheet { max-height: min(78vh, 820px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #bbb #fff; outline-offset: 3px; }
+.process figure.sheet img { display: block; height: auto; }
 .process h3 { font-size: clamp(22px, 2vw, 30px); letter-spacing: -.01em; margin-bottom: 14px; }
 .process p { color: #3a3a3a; font-size: 16px; max-width: 46ch; }
 .more { margin-top: 12vh; display: flex; flex-wrap: wrap; gap: 28px; font-size: 15px; }
@@ -407,7 +413,7 @@ p { margin: 0; }
   .step h2 { font-size: 34px; }
   .step--hero { min-height: 100vh; min-height: 100svh; align-items: flex-start !important; padding-bottom: 9vh !important; }
   /* El cuadro termina en un fundido, no en un corte. */
-  .box canvas, .box .poster { -webkit-mask-image: linear-gradient(#000 78%, transparent); mask-image: linear-gradient(#000 78%, transparent); }
+  .box canvas, .box .poster { --mask: linear-gradient(transparent, #000 calc(var(--fade-t, 0) * 14%), #000 78%, transparent); }
   .step--hero > * { text-align: left; }
   .step--hero h1 { font-size: 58px; }
   .step--hero .hint { display: none; }
