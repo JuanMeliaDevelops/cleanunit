@@ -1,6 +1,16 @@
 // Sonidos de las teclas y música de fondo, sintetizados en el momento (Web Audio): no se baja ningún archivo.
 // El audio arranca recién con el primer toque del usuario, como piden los navegadores.
-let ctx = null, out = null, sfx = null, verb = null;
+let ctx = null, out = null, sfx = null, verb = null, master = null;
+// Volumen general (música y sonidos), de 0 a 1; queda guardado para la próxima visita. La ganancia es v² (se oye parejo).
+let vol = 0.75;
+try { const v = parseFloat(localStorage.getItem('cu-vol')); if (v >= 0 && v <= 1) vol = v; } catch (e) { /* sin localStorage */ }
+export const volume = () => vol;
+export const musicAt = () => (music && music.src ? music.from + Math.max(0, ctx.currentTime - music.at) : resumeAt); // pruebas
+export function setVolume(v) {
+  vol = Math.min(1, Math.max(0, v));
+  try { localStorage.setItem('cu-vol', String(vol)); } catch (e) { /* sin localStorage */ }
+  if (master) master.gain.setTargetAtTime(vol * vol, ctx.currentTime, 0.03);
+}
 
 // iPhone sin audioSession (iOS viejo): un <audio> mudo en loop pasa la página a modo "reproducción",
 // y con eso el Web Audio suena aunque la llave de silencio esté puesta.
@@ -32,7 +42,9 @@ function audio() {
   ctx = new AC();
   out = ctx.createDynamicsCompressor();
   out.threshold.value = -14; out.ratio.value = 3;
-  out.connect(ctx.destination);
+  master = ctx.createGain();
+  master.gain.value = vol * vol;
+  out.connect(master).connect(ctx.destination);
   sfx = gain(0.5, out);
   // Sala chica: ruido que se apaga, como respuesta al impulso.
   verb = ctx.createConvolver();
@@ -198,6 +210,7 @@ const CHORDS = [
   { root: 45, notes: [61, 64, 67, 69] }, // A6
 ];
 let music = null;
+let resumeAt = null; // segundo de la canción donde se pausó: al volver a apretar sigue desde ahí
 
 export function musicOn() { return !!music; }
 export function startMusic() {
@@ -210,9 +223,11 @@ export function startMusic() {
     const s = c.createBufferSource();
     s.buffer = t.buf; s.loop = true; s.loopStart = t.start; s.loopEnd = t.end;
     s.connect(bus);
-    s.start(c.currentTime + 0.05);
+    const from = resumeAt ?? 0;
+    s.start(c.currentTime + 0.05, from);
+    m.from = from; m.at = c.currentTime + 0.05;
     bus.gain.setValueAtTime(0.0001, c.currentTime);
-    bus.gain.exponentialRampToValueAtTime(MUSIC_VOL, c.currentTime + 3); // entra de a poco
+    bus.gain.exponentialRampToValueAtTime(MUSIC_VOL, c.currentTime + (resumeAt == null ? 3 : 0.8)); // entra de a poco
     m.src = s;
   }).catch(() => {
     track = false;
@@ -270,6 +285,12 @@ export function stopMusic() {
   if (!music || !ctx) return;
   const m = music; music = null;
   clearInterval(m.timer);
+  // Dónde quedó la canción (dentro de la vuelta del loop), para seguir desde ahí.
+  if (m.src && track) {
+    let pos = m.from + Math.max(0, ctx.currentTime - m.at);
+    if (pos > track.end) pos = track.start + ((pos - track.start) % (track.end - track.start));
+    resumeAt = pos;
+  }
   if (m.src) m.src.stop(ctx.currentTime + 1.4);
   m.bus.gain.cancelScheduledValues(ctx.currentTime);
   m.bus.gain.setValueAtTime(m.bus.gain.value, ctx.currentTime);
@@ -280,7 +301,7 @@ export function stopMusic() {
 // Solo para pruebas (?debug): nivel de salida, para confirmar que suena algo.
 export function level() {
   if (!ctx) return 0;
-  if (!out._an) { out._an = ctx.createAnalyser(); out.connect(out._an); }
+  if (!out._an) { out._an = ctx.createAnalyser(); master.connect(out._an); } // después del volumen
   const d = new Float32Array(2048);
   out._an.getFloatTimeDomainData(d);
   return Math.sqrt(d.reduce((t, v) => t + v * v, 0) / d.length);

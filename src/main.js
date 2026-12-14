@@ -2,7 +2,7 @@
 // el scroll elige el cuadro, detrás va un charco de luz que sigue al producto, las flechas salen de la posición
 // guardada de cada pieza y el video de la interfaz se apoya sobre el display. Las teclas disparan cada animación.
 import { VIEWS, ORDER, FPT, KEYF, frameOf, ASPECT, CALLOUTS, HOTSPOTS, SHIFT, STOPS, FIT } from './views.js';
-import { sounds, cueSound, startMusic, stopMusic, musicOn, level } from './sound.js';
+import { sounds, cueSound, startMusic, stopMusic, musicOn, level, volume, setVolume, musicAt } from './sound.js';
 import { mountDisplay, render as renderUI, state as ui, doseName, cost } from './display.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -36,7 +36,7 @@ let width = 960;
 const blobs = [];
 const bmps = new Map();
 const decoding = new Set();
-const decodeWin = () => (isMobile() ? 48 : 72);
+const decodeWin = () => (isMobile() ? 48 : width === 2048 ? 48 : 72); // 2048: 1,6× más memoria por cuadro
 // Quieto entre dos paradas (sin foto 4K): un momento después se cambia ese cuadro por su versión de 2560, en pantallas
 // grandes o densas. En movimiento quedan los de 1600: se descomprimen rápido y el giro no se traba.
 const hd = { f: -1, im: null, want: -1, t: 0 };
@@ -69,9 +69,13 @@ const avifOK = new Promise((ok) => {
 });
 async function loadFrames() {
   // En el celular, cuadros de 960 en movimiento (se descomprimen rápido); al frenar en un plano igual se ve la foto 4K.
-  width = !isMobile() && rect.w * Math.min(devicePixelRatio, 2) > 1100 ? 1600 : 960;
+  // En pantallas grandes o densas (donde el producto pasa los 1700 px reales), cuadros de 2048: más nítidos en
+  // movimiento; quieto igual se cambia por el de 2560. Solo AVIF (sin AVIF, los de 1600 en webp).
+  // Se mide con la pantalla (el cuadro más grande que llega a ocupar), no con la vista de la portada, que es más chica.
+  const big = !isMobile() && Math.max(innerWidth, innerHeight * ASPECT) * Math.min(devicePixelRatio, 2) > 1700 && (await avifOK);
+  width = big ? 2048 : !isMobile() && rect.w * Math.min(devicePixelRatio, 2) > 1100 ? 1600 : 960;
   // En compu los cuadros van en AVIF (pesan un tercio menos y se abren más rápido); en el celular, webp.
-  const ext = width === 1600 && (await avifOK) ? 'avif' : 'webp';
+  const ext = width >= 1600 && (await avifOK) ? 'avif' : 'webp';
   const n = D.frames;
   // Primero los planos, después el resto, de cerca a lejos del punto actual.
   const cur = Math.round(frameOf(lastP));
@@ -132,13 +136,17 @@ function loadStill(name) {
   im.onload = () => { stills[name] = im; dirty = true; };
   im.src = `/assets/frames/still/${name}.webp${qv()}`;
 }
-function nearest(f) {
+// Número del cuadro listo más cercano a f (-1 si no hay ninguno).
+function nearestF(f) {
   for (let d = 0; d < D.frames; d++) {
-    if (bmps.has(f - d)) return bmps.get(f - d);
-    if (bmps.has(f + d)) return bmps.get(f + d);
+    if (bmps.has(f - d)) return f - d;
+    if (bmps.has(f + d)) return f + d;
   }
-  return null;
+  return -1;
 }
+// Cuadro que quedó dibujado en el canvas. Con un scroll rápido puede ser uno vecino (el justo todavía no está listo):
+// la pantalla, las luces y las etiquetas se ubican sobre este, así no quedan flotando corridas del render.
+let drawnF = 0;
 
 // ---------- Progreso: cada texto tiene su punto del recorrido (data-p) ----------
 function progress() {
@@ -216,7 +224,9 @@ function fitOf(k, H, h) {
   const F = FIT[k] || {}, ft = 84, fb = H - 28;
   if (F.box) {
     const [b0, b1] = F.box, s = Math.min(1, (fb - ft) / (h * (b1 - b0))) * (F.s ?? 1);
-    return { s, y: (ft + fb) / 2 - ((b0 + b1) / 2) * h * s, fade: 0, sp: F.span ? 1 : 0, span: F.span };
+    // Vista de arriba: la sombra del render llega al borde de abajo del cuadro y se cortaba en una línea recta;
+    // se esfuma el último 6 % (fade 1/3 de 18 %), por debajo de la base del producto (que termina en el 92 %).
+    return { s, y: (ft + fb) / 2 - ((b0 + b1) / 2) * h * s, fade: F.span ? 1 / 3 : 0, sp: F.span ? 1 : 0, span: F.span };
   }
   // Cortado arriba y abajo (primer plano): se achica con el borde de arriba bajo el encabezado y el de abajo esfumado.
   if (F.top != null) return { s: 1, y: Math.max((H - h) / 2, ft - F.top * h), fade: 0, sp: 0 };
@@ -775,7 +785,7 @@ function loadEject(view) {
   loadEject.done = loadEject.done || {};
   if (loadEject.done[view]) return;
   loadEject.done[view] = true;
-  const w = width >= 1600 ? 1600 : 960;
+  const w = width === 2048 ? 1920 : width >= 1600 ? 1600 : 960; // 1920: el render original de la rueda, sin achicar
   for (let n = 1; n <= 3; n++) for (let i = 1; i <= seqN(view, n); i++) {
     const im = new Image();
     im.decoding = 'async';
@@ -1003,8 +1013,11 @@ function draw(f, p) {
   }
   // La primera vez solo el cuadro justo: uno vecino aparecería encima de la foto de espera (otro ángulo superpuesto).
   const first = !stage.classList.contains('drawn');
-  const im = wh ? wh.im : still || (hd.f === f && hd.im) || (first ? bmps.get(f) : nearest(f));
+  const nf = wh || still || (hd.f === f && hd.im) ? f : first ? (bmps.has(f) ? f : -1) : nearestF(f);
+  const im = wh ? wh.im : still || (hd.f === f && hd.im) || (nf >= 0 ? bmps.get(nf) : null);
   if (!im) { if (first) dirty = true; return; }
+  drawnF = nf;
+  if (nf !== f) dirty = true; // sigue pidiendo cuadros hasta dibujar el justo
   g.imageSmoothingQuality = 'high';
   g.clearRect(0, 0, pw, ph);
   // Un solo cuadro por vez, nítido: hay tantos cuadros (FPT) que el giro se ve continuo sin fundir dos imágenes.
@@ -1128,11 +1141,12 @@ function update() {
   placeBox(p);
   clipCut(shownP);
   draw(f, p);
-  drawCallouts(p, f);
-  placeDisplay(f);
-  placeHotspots(p, f);
+  const df = drawnF; // lo de encima del render sigue al cuadro dibujado, no al que corresponde al scroll
+  drawCallouts(p, df);
+  placeDisplay(df);
+  placeHotspots(p, df);
   placePower(p);
-  placeLeds(f);
+  placeLeds(df);
   syncDecks(p, f);
   // Fuera de toda zona con botones activos, el producto vuelve a como viene (gel 1, dosis media, auto, cápsulas
   // llenas): en esos cuadros el render lo muestra así, y los botones quedan marcados igual. No recuerda lo elegido.
@@ -1170,7 +1184,7 @@ addEventListener('resize', () => (dirty = true));
     loadFrames();
     setStatus(ready());
     stage.classList.add('ready');
-    if (location.search.includes('debug')) window.__cu = { update, progress, D, bmps, blobs, ejImgs, wheelImage, act, control, ui, level, sounds, hd, dbg: () => ({ settled, shownP, lastP, rectW: rect.w, mobile: isMobile(), hdOK: wantsHD(), ret, wheel, playing, wq: !!wq }), goto: (i) => steps[i].scrollIntoView({ block: 'center' }) };
+    if (location.search.includes('debug')) window.__cu = { musicAt, update, progress, D, bmps, blobs, ejImgs, wheelImage, act, control, ui, level, sounds, hd, dbg: () => ({ settled, shownP, lastP, rectW: rect.w, mobile: isMobile(), hdOK: wantsHD(), ret, wheel, playing, wq: !!wq }), goto: (i) => steps[i].scrollIntoView({ block: 'center' }) };
     requestAnimationFrame(frame);
   } catch (err) {
     console.error(err);
@@ -1184,6 +1198,13 @@ $$('.reveal').forEach((el) => reveal.observe(el));
 
 // Música de fondo: se genera en el navegador; el botón la prende y la apaga.
 const musicBtn = $('.music');
+// Volumen: una línea naranja al lado del botón de música (arrastrar o flechas del teclado).
+const volEl = $('.vol');
+if (volEl) {
+  const show = () => { volEl.value = Math.round(volume() * 100); volEl.style.setProperty('--v', volEl.value + '%'); };
+  show();
+  volEl.addEventListener('input', () => { setVolume(volEl.value / 100); show(); });
+}
 musicBtn.addEventListener('click', () => {
   if (musicOn()) stopMusic(); else startMusic();
   musicBtn.setAttribute('aria-pressed', musicOn());

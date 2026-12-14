@@ -304,6 +304,20 @@ p { margin: 0; }
 .music[aria-pressed='true'] .eq i:nth-child(3) { animation-delay: -.6s; }
 .music[aria-pressed='true'] .eq i:nth-child(4) { animation-delay: -.15s; }
 @keyframes eq { 0%, 100% { height: 4px; } 50% { height: 16px; } }
+/* Volumen: línea naranja fina a la izquierda del botón de música; la parte llena es el nivel. */
+.vol {
+  position: fixed; z-index: 30; right: calc(var(--pad) + 52px + 12px); bottom: calc(96px + 26px - 11px);
+  width: 72px; height: 22px; margin: 0; padding: 0; background: none; cursor: pointer;
+  -webkit-appearance: none; appearance: none; opacity: .55; transition: opacity .3s;
+}
+.vol:hover, .vol:focus-visible, .music[aria-pressed='true'] ~ .vol, .vol:active { opacity: 1; }
+.vol:focus { outline: none; }
+.vol:focus-visible { outline: 1px solid rgba(236, 91, 37, .6); outline-offset: 4px; border-radius: 4px; }
+.vol::-webkit-slider-runnable-track { height: 2px; border-radius: 2px; background: linear-gradient(to right, var(--orange) var(--v, 75%), rgba(236, 91, 37, .25) var(--v, 75%)); }
+.vol::-moz-range-track { height: 2px; border-radius: 2px; background: rgba(236, 91, 37, .25); }
+.vol::-moz-range-progress { height: 2px; border-radius: 2px; background: var(--orange); }
+.vol::-webkit-slider-thumb { -webkit-appearance: none; width: 10px; height: 10px; margin-top: -4px; border: 0; border-radius: 50%; background: var(--orange); }
+.vol::-moz-range-thumb { width: 10px; height: 10px; border: 0; border-radius: 50%; background: var(--orange); }
 
 /* ---------- Bloques que aparecen al entrar ---------- */
 .reveal { opacity: 0; transform: translateY(28px); transition: opacity 1s cubic-bezier(.2,.7,.2,1), transform 1s cubic-bezier(.2,.7,.2,1); }
@@ -481,6 +495,7 @@ p { margin: 0; }
   /* En el celular la música va arriba, en la barra, para no tapar el texto. */
   .music { right: 12px; top: 7px; bottom: auto; width: 38px; height: 38px; }
   .music .note { width: 19px; height: 19px; stroke-width: 2.2; }
+  .vol { display: none; } /* en el celular se usan los botones de volumen del teléfono; arriba no hay lugar */
   .top .by { margin-right: 44px; }
 }
 
