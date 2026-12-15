@@ -493,8 +493,17 @@ function drawCallouts(p, f) {
         return best;
       };
       const key = mkey + '#' + placedRects.length;
+      // Fija mientras se lee: con el mismo cuadro y tamaño, la etiqueta se queda donde estaba (se mueve solo con el
+      // producto) mientras ese lugar siga libre. Antes se buscaba de nuevo con cada píxel de scroll (el texto que
+      // sube cambia lo libre) y las etiquetas saltaban de un lado a otro.
+      const skey = [f, rect.w | 0, rect.h | 0, innerWidth, innerHeight].join('|');
+      const still = (b) => b && b.s < 600 && b.y - b.h / 2 >= vy0 - 1 && b.y + b.h / 2 <= vy1 + 1 && b.x - b.w / 2 >= vx0 - 1 && b.x + b.w / 2 <= vx1 + 1
+        && !hitAt(b.x, b.y, b.w, b.h)
+        && !segsOf(b.x, b.y, b.w, b.h).some((a) => placedSegs.some((s) => segHit(a, s)) || placedRects.some((r) => segInRect(a, r)))
+        && !placedSegs.some((s) => segInRect(s, [b.x - b.w / 2 - 3, b.y - b.h / 2 - 3, b.x + b.w / 2 + 3, b.y + b.h / 2 + 3]));
       let best;
-      if (c.mk === key) best = c.mbest;
+      if (c.sk === skey && still(c.mbest)) best = c.mbest;
+      else if (c.mk === key) best = c.mbest;
       else {
         // Tamaños en una línea y en dos renglones: se miden una vez por ancho de pantalla.
         if (c.sizeW !== innerWidth) {
@@ -512,6 +521,7 @@ function drawCallouts(p, f) {
         best = two && (!one || two.s + 30 < one.s) ? { ...two, wrap: true } : one;
         c.mk = key; c.mbest = best;
       }
+      c.sk = skey;
       c.label.classList.toggle('wrap', !!best?.wrap);
       c.label.style.width = best?.wrap ? c.wrapW + 'px' : '';
       // Si no queda un lugar limpio (sin cruces), mejor no mostrarla.
