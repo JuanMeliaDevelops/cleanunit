@@ -466,9 +466,11 @@ p { margin: 0; }
   .step:not(.step--hero) > :first-child { margin-top: auto; }
   /* Fondo degradado detrás de cada texto (también el título): se lee aunque pase por encima del producto. */
   /* Degradé sutil detrás del texto (no tapa el render); la sombra de la letra la hace legible sobre el producto claro. */
-  .step:not(.step--hero) { background: linear-gradient(to top, rgba(11,11,12,.9) 0, rgba(11,11,12,.62) 18vh, rgba(11,11,12,.28) 34vh, transparent 50vh); }
+  /* Abajo también se esfuma (en el margen de abajo, debajo del último texto): si terminaba en .9, al pasar entre
+     dos textos quedaba un corte recto y oscuro sobre el producto. */
+  .step:not(.step--hero) { background: linear-gradient(to top, transparent 0, rgba(11,11,12,.9) 5vh, rgba(11,11,12,.62) 20vh, rgba(11,11,12,.28) 36vh, transparent 52vh); }
   .step:not(.step--hero) > *, .duo-body > * { text-shadow: 0 1px 14px rgba(0,0,0,.75), 0 0 2px rgba(0,0,0,.5); }
-  .step--hero { background: linear-gradient(to top, var(--bg) 0, rgba(11,11,12,.9) 22%, transparent 38%); }
+  .step--hero { background: linear-gradient(to top, transparent 0, var(--bg) 7vh, rgba(11,11,12,.9) 22%, transparent 38%); }
   .step h2 { font-size: 34px; }
   .step--hero { min-height: 100vh; min-height: 100svh; align-items: flex-start !important; padding-bottom: 9vh !important; }
   /* El cuadro termina en un fundido, no en un corte. */
