@@ -12,5 +12,10 @@ let s = fs.readFileSync(html, 'utf8');
 for (const f of ['css/style.css', 'js/app.js']) {
   s = s.replace(new RegExp(`/${f.replace('.', '\\.')}(\\?v=[0-9a-f]+)?"`), `/${f}?v=${hash(f)}"`);
 }
+// La foto de espera del inicio (primer cuadro) también: sin huella, el teléfono mostraba una vieja (otro encuadre)
+// que se fundía con el render nuevo y se veían dos productos superpuestos.
+for (const f of ['assets/frames/960/f000.webp', 'assets/frames/1600/f000.webp']) {
+  s = s.replace(new RegExp(`/${f.replace(/[./]/g, (m) => '\\' + m)}(\\?v=[0-9a-f]+)?(?=[" ])`, 'g'), `/${f}?v=${hash(f)}`);
+}
 fs.writeFileSync(html, s);
 console.log('index.html: style.css y app.js con versión');
