@@ -1387,3 +1387,19 @@ lb.addEventListener('touchend', (e) => {
   if (swipe !== null && Math.abs(d) > 50) showPhoto(shown + (d < 0 ? 1 : -1));
   swipe = null;
 });
+
+// ---------- Pestaña vieja: al volver a ella, si hay una versión nueva publicada, se recarga ----------
+// Safari guarda la página en memoria y al volver a la pestaña no la pide de nuevo: se seguía viendo la anterior.
+const myVersion = document.querySelector('script[src*="/js/app.js"]')?.src.split('v=')[1];
+let versionAt = 0;
+async function checkVersion() {
+  if (!myVersion || location.search.includes('debug') || performance.now() - versionAt < 20000) return;
+  versionAt = performance.now();
+  try {
+    const html = await (await fetch(location.pathname, { cache: 'no-store' })).text();
+    const v = html.match(/\/js\/app\.js\?v=([a-z0-9]+)/)?.[1];
+    if (v && v !== myVersion) location.reload();
+  } catch { /* sin conexión: queda como está */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersion(); });
+addEventListener('pageshow', (e) => { if (e.persisted) checkVersion(); });
