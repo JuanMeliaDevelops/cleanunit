@@ -31,6 +31,10 @@ for (const [k, b] of Object.entries(BX)) VIEWS[k].bx = b;
 // se leen USB y POWER impresos (con todo el ancho el render medía ~240 px de alto y POWER unos 4 px).
 const MBX = { rear: [0.5, 0.86, 2] };
 for (const [k, b] of Object.entries(MBX)) VIEWS[k].mbx = b;
+// Celular: aire a cada costado del producto (px) para que entren las etiquetas al lado de lo que señalan:
+// en el panel las de los botones, en el display las de los indicadores.
+const MPAD = { panel: 58, display: 84 };
+for (const [k, m] of Object.entries(MPAD)) VIEWS[k].mpad = m;
 export const ORDER = Object.keys(VIEWS);
 // mfx = centro del recorte en el celular, cuando no es el mismo que fx (en el panel, para que entre la rueda de dosis).
 for (const v of Object.values(VIEWS)) v.mfx ??= v.fx;
@@ -118,11 +122,13 @@ export const CALLOUTS = {
     // así sus líneas bajan sin cruzar la interfaz.
     { text: 'STATUS LED', from: ['led'], to: [0.24, 0.255], mto: [0.4, 0.15], pill: true },
     { text: 'DOSE REGULATOR', from: ['doseBar'], to: [0.24, 0.406], pill: true },
-    { text: 'DOSE', from: ['dose'], to: [0.24, 0.649], pill: true },
+    // En el celular la perilla ya está señalada en el panel: acá solo los indicadores del display.
+    { text: 'DOSE', from: ['dose'], to: [0.24, 0.649], pill: true, mhide: true },
     { text: 'DISPENSE ANIMATION', from: ['moo'], to: [0.572, 0.07], mto: [0.572, 0.075], pill: true },
     { text: 'SELECTED GEL', from: ['gel'], to: [0.9, 0.29], mto: [0.74, 0.15], pill: true },
-    { text: 'EMPTY GEL', from: ['empty'], to: [0.9, 0.375], pill: true, small: true },
+    // GEL LEVEL antes que EMPTY GEL: en el celular se ubican en ese orden y así entran las dos al costado.
     { text: 'GEL LEVEL', from: ['level'], to: [0.9, 0.416], pill: true, small: true },
+    { text: 'EMPTY GEL', from: ['empty'], to: [0.9, 0.375], pill: true, small: true },
   ],
 };
 

@@ -183,7 +183,7 @@ const MOBILE_MID = { 0.5: { fx: 0.495, zoom: 1, fade: 0, fadeT: 0 } };
 // y se centra; si además está cortado abajo, ese borde se esfuma.
 function mobileView(v, W, w0) {
   const V = VIEWS[v], bx = V.mbx || V.bx, [x0, x1, cut] = bx || [0, 0];
-  const zoom = bx ? Math.min(1, (W - 24) / ((x1 - x0) * w0)) : 1;
+  const zoom = bx ? Math.min(1, (W - 2 * Math.max(12, V.mpad || 0)) / ((x1 - x0) * w0)) : 1;
   return { fx: zoom < 1 ? (x0 + x1) / 2 : V.mfx, zoom, fade: zoom < 1 && cut & 1 ? 1 : 0, fadeT: zoom < 1 && cut & 2 ? 1 : 0 };
 }
 // Centro del producto en cada cuadro (src/masks.js): en el celular, de los controles en adelante, el producto queda
@@ -398,7 +398,7 @@ function drawCallouts(p, f) {
   const { w, h } = rect;
   // Con la flecha EMPTY GEL a la vista y ninguna cápsula vacía, el display muestra el Ø (cápsula vacía) de muestra.
   const eg = callouts.find((c) => c.text === 'EMPTY GEL');
-  disp.classList.toggle('hint', !!eg && !playing && !ui.level.includes(0) && !(c => c.small && isMobile())(eg) && calloutO(p, eg.k) > 0.3);
+  disp.classList.toggle('hint', !!eg && !playing && !ui.level.includes(0) && calloutO(p, eg.k) > 0.3);
   const boxes = textBoxes();
   // En el celular: líneas y etiquetas ya puestas, para que las siguientes no las crucen.
   const placedSegs = [], placedRects = [];
@@ -412,7 +412,7 @@ function drawCallouts(p, f) {
   // En el celular no hay lugar al costado del producto: las etiquetas tampoco tapan la pantalla del display.
   if (isMobile() && D.vis[f] > 0.3) {
     const q = D.quad.slice(f * 8, f * 8 + 8), xs = q.filter((_, i) => i % 2 === 0), ys = q.filter((_, i) => i % 2);
-    boxes.push({ left: rect.x + Math.min(...xs) * w, right: rect.x + Math.max(...xs) * w, top: rect.y + Math.min(...ys) * h, bottom: rect.y + Math.max(...ys) * h });
+    boxes.push({ left: rect.x + Math.min(...xs) * w, right: rect.x + Math.max(...xs) * w, top: rect.y + Math.min(...ys) * h, bottom: rect.y + Math.max(...ys) * h, disp: true });
   }
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
   // Lo que se ve del cuadro (en el celular el cuadro es más ancho que la pantalla).
@@ -420,7 +420,7 @@ function drawCallouts(p, f) {
   const vx0 = -rect.x + pad, vx1 = -rect.x + innerWidth - pad;
   // En el celular las etiquetas pueden salir del cuadro (arriba y abajo del producto suele quedar lo libre).
   // Abajo, no más allá del texto de la parada (las etiquetas no se mezclan con él).
-  const textTop = Math.min(innerHeight, ...boxes.filter((r) => r.top > rect.y + 40 && r.top < innerHeight).map((r) => r.top));
+  const textTop = Math.min(innerHeight, ...boxes.filter((r) => !r.disp && r.top > rect.y + 40 && r.top < innerHeight).map((r) => r.top));
   const vy0 = isMobile() ? -rect.y + 64 + 14 : Math.max(-rect.y + 64, pad);
   const vy1 = isMobile() ? Math.min(textTop - rect.y - 8, h + 70) : Math.min(-rect.y + innerHeight, h) - pad;
   for (const c of callouts) {
@@ -430,8 +430,8 @@ function drawCallouts(p, f) {
     c.path.style.opacity = o;
     c.dots.forEach((d) => (d.style.opacity = o));
     if (o <= 0) continue;
-    // En el celular las etiquetas chicas (detalles del display) no entran: quedan las principales.
-    if (c.small && isMobile()) { c.label.style.opacity = 0; c.path.style.opacity = 0; c.dots.forEach((d) => (d.style.opacity = 0)); continue; }
+    // En el celular algunas no van en esta vista (mhide en views.js).
+    if (c.mhide && isMobile()) { c.label.style.opacity = 0; c.path.style.opacity = 0; c.dots.forEach((d) => (d.style.opacity = 0)); continue; }
     const pts = c.from.map((n) => anchorAt(n, f));
     let lw = c.label.offsetWidth, lh = c.label.offsetHeight;
     let lx = clamp(to[0] * w, vx0 + lw / 2, vx1 - lw / 2);
@@ -479,6 +479,8 @@ function drawCallouts(p, f) {
             const mine = segsOf(x, y, w, h);
             // Una línea horizontal que atraviesa el producto (etiqueta en la otra punta) cuesta según lo que cruza.
             for (const a of mine) if (a[1] === a[3]) s += coverOf(c.view, Math.min(a[0], a[2]), a[1] - 2, Math.max(a[0], a[2]), a[1] + 2) * Math.abs(a[2] - a[0]) * 1.5;
+            // Hacia abajo, una línea larga cruza el panel de botones (hacia arriba solo el vidrio): también cuesta.
+            if (y > ay) for (const a of mine) if (a[0] === a[2]) s += coverOf(c.view, a[0] - 2, Math.min(a[1], a[3]), a[0] + 2, Math.max(a[1], a[3])) * Math.abs(a[3] - a[1]) * 1.5;
             for (const a of mine) {
               for (const b of placedSegs) s += segHit(a, b) ? 400 : 0;
               for (const r of placedRects) s += segInRect(a, r) ? 400 : 0;
@@ -495,8 +497,14 @@ function drawCallouts(p, f) {
       else {
         // Tamaños en una línea y en dos renglones: se miden una vez por ancho de pantalla.
         if (c.sizeW !== innerWidth) {
-          c.label.classList.remove('wrap'); const w1 = c.label.offsetWidth, h1 = c.label.offsetHeight;
-          c.label.classList.add('wrap'); c.sizes = [w1, h1, c.label.offsetWidth, c.label.offsetHeight]; c.sizeW = innerWidth;
+          c.label.style.width = ''; c.label.classList.remove('wrap'); const w1 = c.label.offsetWidth, h1 = c.label.offsetHeight;
+          // En dos renglones la caja queda del ancho del renglón más largo (sola no se achica al cortar el texto).
+          c.label.style.width = ''; c.label.classList.add('wrap');
+          const rg = document.createRange(); rg.selectNodeContents(c.label);
+          const cs = getComputedStyle(c.label), tw = Math.max(...[...rg.getClientRects()].map((r) => r.width));
+          c.wrapW = Math.ceil(tw + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 2);
+          c.label.style.width = c.wrapW + 'px';
+          c.sizes = [w1, h1, c.label.offsetWidth, c.label.offsetHeight]; c.sizeW = innerWidth;
         }
         const [w1, h1, w2, h2] = c.sizes;
         const one = find(w1, h1), two = w2 < w1 - 8 ? find(w2, h2) : null;
@@ -504,8 +512,9 @@ function drawCallouts(p, f) {
         c.mk = key; c.mbest = best;
       }
       c.label.classList.toggle('wrap', !!best?.wrap);
+      c.label.style.width = best?.wrap ? c.wrapW + 'px' : '';
       // Si no queda un lugar limpio (sin cruces), mejor no mostrarla.
-      if (best && best.s < 300) {
+      if (best && best.s < 600) {
         lx = best.x; ly = best.y; lw = best.w; lh = best.h;
         placedSegs.push(...segsOf(lx, ly, lw, lh));
         placedRects.push([lx - lw / 2, ly - lh / 2, lx + lw / 2, ly + lh / 2]);
@@ -1298,7 +1307,7 @@ addEventListener('resize', () => (dirty = true));
     loadFrames();
     setStatus(ready());
     stage.classList.add('ready');
-    if (location.search.includes('debug')) window.__cu = { musicAt, update, progress, D, bmps, blobs, ejImgs, wheelImage, act, control, ui, level, sounds, hd, dbg: () => ({ settled, shownP, lastP, rectW: rect.w, mobile: isMobile(), hdOK: wantsHD(), ret, wheel, playing, wq: !!wq }), goto: (i) => steps[i].scrollIntoView({ block: 'center' }) };
+    if (location.search.includes('debug')) window.__cu = { musicAt, update, progress, D, bmps, blobs, ejImgs, wheelImage, act, control, ui, level, sounds, hd, dbg: () => ({ settled, shownP, lastP, rectW: rect.w, mobile: isMobile(), hdOK: wantsHD(), ret, wheel, playing, wq: !!wq }), goto: (i) => steps[i].scrollIntoView({ block: "center" }), coverOf, callouts };
     requestAnimationFrame(frame);
   } catch (err) {
     console.error(err);
