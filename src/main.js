@@ -158,7 +158,8 @@ function progress() {
   const pos = (el) => {
     const r = el.getBoundingClientRect();
     const last = mob ? el.lastElementChild : null;
-    if (last && last.offsetHeight) return last.getBoundingClientRect().bottom - H * 0.93;
+    // data-mob-at: en qué altura de la pantalla queda el final del texto cuando el plano está quieto (05 sube antes).
+    if (last && last.offsetHeight) return last.getBoundingClientRect().bottom - H * (+el.dataset.mobAt || 0.93);
     return r.top + r.height / 2 - H * 0.5;
   };
   const P = steps.map(pos);

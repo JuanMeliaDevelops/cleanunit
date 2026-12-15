@@ -471,6 +471,8 @@ p { margin: 0; }
   .step { min-height: 110vh; justify-content: flex-end !important; padding: 0 20px 7vh !important; gap: 14px; }
   /* Divisor más corto que en compu, pero con cuerpo (14 → 24, un 70% más): con menos quedaba raro en la transición. */
   .cut { height: 24vh; height: 24svh; }
+  /* 05: después de la franja la vista de abajo ya está quieta; el texto sube antes (menos negro debajo del producto). */
+  .cut + .step { min-height: 90vh; }
   .step[data-side='right'] { align-items: flex-start; }
   .step > *, .step[data-side='right'] > * { width: auto; max-width: none; }
   .step:not(.step--hero) > :first-child { margin-top: auto; }
