@@ -107,7 +107,8 @@ export const CALLOUTS = {
     { text: 'USB-C · 5 V IN', from: ['usb'], to: [0.5, 0.3] },
     { text: 'POWER SWITCH', from: ['power'], to: [0.86, 0.3], pill: true },
   ],
-  under: [{ text: 'GEL DISPENSER', from: ['nozzle'], to: [0.86, 0.44] }],
+  // El sensor de movimiento está junto al pico (no está modelado): misma flecha, en modo auto dispensa solo.
+  under: [{ text: 'DISPENSER + MOTION SENSOR', from: ['nozzle'], to: [0.86, 0.44] }],
   panel: [
     { text: 'DOSE', from: ['dose'], to: [0.16, 0.25], pill: true },
     // Cerca de lo que señalan (las teclas están en y ≈ 0.39–0.47 del cuadro): GEL SELECT justo debajo del borde del

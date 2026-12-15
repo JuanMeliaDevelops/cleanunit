@@ -695,6 +695,8 @@ function stepDose(dir) {
 }
 function push(from = 'push') {
   if (playing === 'push') return;
+  // En modo manual el sensor no dispensa: ve la mano y pide apretar PUSH.
+  if (from === 'sensor' && ui.manual) { sounds.key(); flash('HAND DETECTED · MANUAL MODE · PRESS PUSH'); return; }
   via = from;
   const n = ui.gel;
   if (!ui.level[n - 1]) {
