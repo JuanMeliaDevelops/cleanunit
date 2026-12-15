@@ -58,16 +58,18 @@ if (process.argv[2] === '--stills') {
 }
 
 if (process.argv[2] === '--eject') {
-  // Rueda y cápsulas (MODE = "eject"): <vista>-c<n>-NN.png → assets/frames/eject/{1600,960}/.
+  // Rueda y cápsulas (MODE = "eject"): <vista>-c<n>-NN.png → assets/frames/eject/{1920,1600,960}/.
   // Antes se borran los cuadros viejos (c<n>-eNN) para no dejar archivos sueltos.
   const src = path.resolve(process.argv[3]);
   const files = fs.readdirSync(src).filter((f) => /^(side|back)-c\d-\d+\.png$/.test(f) && fs.statSync(path.join(src, f)).size > 0);
-  for (const s of SIZES) {
+  // 1920: el render tal cual, para pantallas grandes (la web lo pide cuando usa los cuadros de 2048).
+  const EJ = [1920, ...SIZES];
+  for (const s of EJ) {
     const dir = path.join(ROOT, 'assets/frames/eject', String(s));
     fs.mkdirSync(dir, { recursive: true });
     for (const old of fs.readdirSync(dir)) if (/^c\d-e\d+\.webp$/.test(old)) fs.unlinkSync(path.join(dir, old));
   }
-  await Promise.all(files.map((f) => Promise.all(SIZES.map((s) => save(path.join(src, f), s, path.join(ROOT, 'assets/frames/eject', String(s), f.replace('.png', '.webp')))))));
+  await Promise.all(files.map((f) => Promise.all(EJ.map((s) => save(path.join(src, f), s, path.join(ROOT, 'assets/frames/eject', String(s), f.replace('.png', '.webp')))))));
   console.log(`${files.length} cuadros de la rueda y las cápsulas → assets/frames/eject`);
   bump();
   process.exit(0);

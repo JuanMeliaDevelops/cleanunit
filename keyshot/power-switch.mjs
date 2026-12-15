@@ -13,7 +13,7 @@ import path from 'path';
 
 export const SLOT = { x0: 88.02, x1: 96.52, y0: 6.51, y1: 9.51, face: -50 };
 export const TRAVEL = 5.5;
-export const STRIP_EXTRA = 0.6;
+export const STRIP_EXTRA = 0; // con 0.6 la tira terminaba debajo de la perilla y esta parecía flotar
 const yc = (SLOT.y0 + SLOT.y1) / 2;
 const R = 1.45, TOP = -51.8, FILLET = 0.35, SEAT = -49.6, SEG = 72;
 const KX = SLOT.x0 + 1.5; // centro de la perilla prendida
@@ -79,7 +79,7 @@ function box(x0, x1, y0, y1, z0, z1) {
   const k = knob();
   writeObj(path.join(out, 'power-knob.obj'), 'power-knob', k.verts, k.norms, k.faces);
   // Tira: más alta que el corte (las paredes la recortan). En cada punta entra 0.3 mm en la pared (prendida no queda
-  // raya negra); al apagar corre STRIP_EXTRA mm más que la perilla y termina escondida debajo de ella. No es más
+  // raya negra); al apagar corre con la perilla (STRIP_EXTRA) y la perilla queda parada entera sobre ella. No es más
   // larga: al correrse se metería en el puerto USB de al lado y se vería por su abertura.
   const s = box(SLOT.x0 - 0.3, SLOT.x1 + 0.3, SLOT.y0 - 0.25, SLOT.y1 + 0.25, SLOT.face + 0.06, SEAT);
   writeObj(path.join(out, 'power-strip.obj'), 'power-strip', s.verts, s.norms, s.faces);

@@ -1133,7 +1133,7 @@ elif MODE == "eject":
     import luxmath
     EJECT_N = opt("CU_EJECT_N", 12, int)
     EJECT_MM = opt("CU_EJECT_MM", 70.0, float)
-    EJECT_CAPS = [int(v) for v in opt("CU_EJECT_CAPS", "1,2,3").split(",")]   # 1 = gel 1 (la de menor x)
+    EJECT_CAPS = [int(v) for v in opt("CU_EJECT_CAPS", "1,2,3").split(",")]   # 1 = gel 1: la de la izquierda vista desde atrás (la de mayor x)
     def mat_of(n):
         try:
             return n.getMaterial()
@@ -1280,7 +1280,8 @@ elif MODE == "eject":
     for view in EJECT_VIEWS:
         apply(VIEWS[view])
         for k in EJECT_CAPS:
-            cap = caps[k - 1]
+            # Visto desde atrás +x va a la izquierda: gel 1 = izquierda, 2 = medio, 3 = derecha (como se ve en la web).
+            cap = caps[len(caps) - k]
             i = 0
             def shot(turning=False):
                 if turning and SKIP_TURN:
@@ -1421,9 +1422,11 @@ elif MODE == "press":
         nn = opt("CU_POWER_N", 2, int)
         apply(VIEWS["rear"])
         # Con la llave nueva se mueven perilla y tira (la base queda); con la original, la pieza entera.
-        # La tira corre CU_POWER_STRIP_EXTRA mm más que la perilla (power-switch.mjs: termina escondida debajo).
+        # La tira corre CU_POWER_STRIP_EXTRA mm más que la perilla. En 0 corre lo mismo: apagada, la perilla queda parada
+        # entera sobre la tira, con un filo naranja de 0.35 mm a su derecha (con 0.6 la tira terminaba debajo y
+        # la perilla parecía flotar sobre el negro).
         movers = [SWITCH["power-knob"], SWITCH["power-strip"]] if SWITCH else [kids["Power button"]]
-        extra = [0.0, opt("CU_POWER_STRIP_EXTRA", 0.6, float)] if SWITCH else [0.0]
+        extra = [0.0, opt("CU_POWER_STRIP_EXTRA", 0.0, float)] if SWITCH else [0.0]
         starts = [vec(n.getCenter()) for n in movers]
         for i in range(nn):
             for n, c, e in zip(movers, starts, extra):
