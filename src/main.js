@@ -222,13 +222,20 @@ function shiftAt(p) {
 
 // ---------- Dónde va el cuadro: cubre la pantalla; en el celular, franja de arriba centrada en el producto ----------
 const duoEls = $$('.duo-body > *');
-function duoTop() {
+// Celular: dónde empieza el texto fijo de 06 cuando ya quedó pegado abajo (no mientras sube), así el producto
+// no cambia de tamaño ni de lugar con cada píxel de scroll. Se mezcla con "sin límite" durante el giro abajo → panel
+// (ahí el producto ya se está moviendo) y queda fijo en las paradas. Cuando el texto se suelta y se va hacia arriba,
+// el límite baja al mismo ritmo (el producto vuelve a crecer de a poco).
+function duoTop(p, H) {
+  const body = duoEls[0]?.parentElement;
+  if (!body) return Infinity;
+  const bodyTop = body.getBoundingClientRect().top;
   let t = Infinity;
-  // Cuando el texto fijo se suelta y se va hacia arriba, el límite baja al mismo ritmo (el producto vuelve a crecer
-  // de a poco); antes se seguía achicando con el texto y después volvía de golpe.
-  const bodyTop = duoEls[0]?.parentElement.getBoundingClientRect().top || 0;
-  for (const e of duoEls) { const r = e.getBoundingClientRect(); if (r.height) t = Math.min(t, r.top + 2 * Math.max(0, -bodyTop)); }
-  return t;
+  for (const e of duoEls) { const r = e.getBoundingClientRect(); if (r.height) t = Math.min(t, r.top - bodyTop); }
+  if (t === Infinity) return t;
+  const base = t + Math.max(0, -bodyTop);
+  const k = clamp((p - pOf('under')) / (pOf('panel') - pOf('under')));
+  return k >= 1 ? base : lerp(H, base, ease(k));
 }
 // En compu, cuánto se achica el cuadro y a qué altura va en cada parada (FIT en views.js), según la pantalla.
 // Los planos con el producto entero (box) entran completos entre el encabezado y el borde de abajo.
@@ -236,7 +243,7 @@ const FIT_K = [...new Set([...ORDER.map((_, i) => i), ...Object.keys(FIT).map(Nu
 function fitOf(k, H, h) {
   const F = FIT[k] || {}, ft = 84, fb = H - 28;
   if (F.box) {
-    const [b0, b1] = F.box, s = Math.min(1, (fb - ft) / (h * (b1 - b0))) * (F.s ?? 1);
+    const [b0, b1] = F.box, s = Math.min(F.max ?? 1, (fb - ft) / (h * (b1 - b0))) * (F.s ?? 1);
     // Vista de arriba: la sombra del render llega al borde de abajo del cuadro y se cortaba en una línea recta;
     // se esfuma el último 6 % (fade 1/3 de 18 %), por debajo de la base del producto (que termina en el 92 %).
     return { s, y: (ft + fb) / 2 - ((b0 + b1) / 2) * h * s, fade: F.span ? 1 / 3 : 0, sp: F.span ? 1 : 0, span: F.span };
@@ -262,7 +269,7 @@ function boxAt(p) {
     h = Math.max(H * 0.62, W / ASPECT);
     // En controles y display el texto queda fijo abajo: el producto se achica hasta donde empieza el texto,
     // así las teclas y la rueda no quedan debajo del texto y se pueden tocar.
-    const top = duoTop();
+    const top = duoTop(p, H);
     if (top < H) h = Math.max(W / ASPECT, Math.min(h, top - 10 - y));
     const m = mobileAt(p, W, h * ASPECT);
     const centered = p >= pOf('panel') && p <= pOf('colors');
@@ -424,8 +431,11 @@ function drawCallouts(p, f) {
   const textTop = Math.min(innerHeight, ...boxes.filter((r) => !r.disp && r.top > rect.y + 40 && r.top < innerHeight).map((r) => r.top));
   const vy0 = isMobile() ? -rect.y + 64 + 14 : Math.max(-rect.y + 64, pad);
   const vy1 = isMobile() ? Math.min(textTop - rect.y - 8, h + 70) : Math.min(-rect.y + innerHeight, h) - pad;
+  // Celular, 06 y 07: cuando el texto de 06 se suelta y sube, las etiquetas se apagan con él (no se reacomodan).
+  const duoB = isMobile() ? duoEls[0]?.parentElement.getBoundingClientRect().top ?? 0 : 0;
+  const leave = clamp(1 + Math.min(0, duoB) / 70);
   for (const c of callouts) {
-    const o = playing === 'full' ? 0 : calloutO(p, c.k);
+    const o = playing === 'full' ? 0 : calloutO(p, c.k) * (c.view === 'panel' || c.view === 'display' ? leave : 1);
     const to = (isMobile() && c.mto) || c.to;
     c.label.style.opacity = o;
     c.path.style.opacity = o;
@@ -444,10 +454,41 @@ function drawCallouts(p, f) {
       return boxes.find((r) => L < r.right + m && L + w > r.left - m && T < r.bottom + m && T + h > r.top - m);
     };
     let hidden = false;
+    // side / mside (views.js): la etiqueta va pegada a lo que señala, a un lado, con una línea recta y corta.
+    // No se reacomoda: si un texto o el encabezado le pasa por encima, se apaga.
+    const side = isMobile() ? c.mside : c.side;
+    if (side) {
+      c.label.classList.remove('wrap'); c.label.style.width = '';
+      lw = c.label.offsetWidth; lh = c.label.offsetHeight;
+      const gap = (isMobile() ? c.mgap : c.gap) ?? 26;
+      const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+      const ax = xs.reduce((a, b) => a + b) / xs.length, ay = ys.reduce((a, b) => a + b) / ys.length;
+      if (side === 'left') { lx = Math.min(...xs) - gap - lw / 2; ly = ay; }
+      else if (side === 'right') { lx = Math.max(...xs) + gap + lw / 2; ly = ay; }
+      else if (side === 'below') { lx = (Math.min(...xs) + Math.max(...xs)) / 2; ly = Math.max(...ys) + (pts.length > 1 ? 22 : 0) + gap + lh / 2; }
+      else {
+        // Arriba: si lo que señala está en el vidrio del display, la etiqueta va justo arriba del vidrio (no lo tapa).
+        let top = Math.min(...ys) - (pts.length > 1 ? 22 : 0);
+        if (D.vis[f] > 0.3) {
+          const q = D.quad.slice(f * 8, f * 8 + 8), qx = q.filter((_, i) => i % 2 === 0).map((v) => v * w), qy = q.filter((_, i) => i % 2).map((v) => v * h);
+          if (ax > Math.min(...qx) && ax < Math.max(...qx) && ay > Math.min(...qy) && ay < Math.max(...qy)) top = Math.min(...qy);
+        }
+        lx = (Math.min(...xs) + Math.max(...xs)) / 2; ly = top - gap - lh / 2;
+      }
+      const L = rect.x + lx - lw / 2, T = rect.y + ly - lh / 2;
+      // El vidrio del display no cuenta: estas van pegadas a sus teclas, fuera de la pantalla.
+      const over = boxes.some((r) => !r.disp && L < r.right + 6 && L + lw > r.left - 6 && T < r.bottom + 6 && T + lh > r.top - 6);
+      hidden = over || L < 6 || L + lw > innerWidth - 6 || T < 64 || T + lh > innerHeight;
+      if (!hidden && isMobile()) {
+        placedRects.push([lx - lw / 2, ly - lh / 2, lx + lw / 2, ly + lh / 2]);
+        const ex = lx < ax ? lx + lw / 2 : lx - lw / 2;
+        placedSegs.push(Math.abs(ax - lx) < lw / 2 - 4 ? [ax, ly, ax, ay] : [ex, ly, ax, ly]);
+      }
+    }
     // En compu quedan fijas mientras se scrollea: si su lugar cae sobre la columna del texto de esa parada, van pegadas
     // al borde de toda la columna (no al del renglón que pasa por al lado, que cambia y las hacía saltar). Si igual
     // un texto les pasa por encima, se esconden un momento.
-    if (!isMobile()) {
+    else if (!isMobile()) {
       const col = colRight(c.k, rect.x + pts[0][0]);
       const L = rect.x + lx - lw / 2;
       if (col > -Infinity && L < col + m) {
@@ -496,13 +537,15 @@ function drawCallouts(p, f) {
       // Fija mientras se lee: con el mismo cuadro y tamaño, la etiqueta se queda donde estaba (se mueve solo con el
       // producto) mientras ese lugar siga libre. Antes se buscaba de nuevo con cada píxel de scroll (el texto que
       // sube cambia lo libre) y las etiquetas saltaban de un lado a otro.
-      const skey = [f, rect.w | 0, rect.h | 0, innerWidth, innerHeight].join('|');
+      const skey = [f, innerWidth, innerHeight].join('|');
       const still = (b) => b && b.s < 600 && b.y - b.h / 2 >= vy0 - 1 && b.y + b.h / 2 <= vy1 + 1 && b.x - b.w / 2 >= vx0 - 1 && b.x + b.w / 2 <= vx1 + 1
         && !hitAt(b.x, b.y, b.w, b.h)
         && !segsOf(b.x, b.y, b.w, b.h).some((a) => placedSegs.some((s) => segHit(a, s)) || placedRects.some((r) => segInRect(a, r)))
         && !placedSegs.some((s) => segInRect(s, [b.x - b.w / 2 - 3, b.y - b.h / 2 - 3, b.x + b.w / 2 + 3, b.y + b.h / 2 + 3]));
-      let best;
-      if (c.sk === skey && still(c.mbest)) best = c.mbest;
+      let best, frozen = false;
+      // Ya ubicada en este cuadro: se queda ahí. Si un texto le pasa por encima, se apaga (no se corre).
+      if (c.sk === skey && c.mbest && c.mbest.s < 600) { best = c.mbest; frozen = true; }
+      else if (c.sk === skey && still(c.mbest)) best = c.mbest;
       else if (c.mk === key) best = c.mbest;
       else {
         // Tamaños en una línea y en dos renglones: se miden una vez por ancho de pantalla.
@@ -525,7 +568,8 @@ function drawCallouts(p, f) {
       c.label.classList.toggle('wrap', !!best?.wrap);
       c.label.style.width = best?.wrap ? c.wrapW + 'px' : '';
       // Si no queda un lugar limpio (sin cruces), mejor no mostrarla.
-      if (best && best.s < 600) {
+      if (best && best.s < 600 && frozen && hitAt(best.x, best.y, best.w, best.h)) hidden = true;
+      else if (best && best.s < 600) {
         lx = best.x; ly = best.y; lw = best.w; lh = best.h;
         placedSegs.push(...segsOf(lx, ly, lw, lh));
         placedRects.push([lx - lw / 2, ly - lh / 2, lx + lw / 2, ly + lh / 2]);

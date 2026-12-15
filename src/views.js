@@ -19,13 +19,14 @@ export const VIEWS = {
   back:    { az: 146, el: 22,  d: 0.56, t: [0.02, 0.15, -0.02],   fov: 30, fx: 0.6, mfx: 0.55, pool: [0.6, 0.74, 0.4] },
   rear:    { az: 204, el: 16,  d: 0.15, t: [-0.025, 0.016, -0.058], fov: 30, fx: 0.64, pool: [0.64, 0.62, 0.45] },
   under:   { az: 24,  el: -14, d: 0.27, t: [0, 0.13, 0.03],       fov: 34, fx: 0.511, pool: [0.52, 0.5, 0.5] },
-  panel:   { az: 18,  el: 40,  d: 0.33, t: [0.062, 0.185, 0.018], fov: 28, fx: 0.305, mfx: 0.27, pool: [0.32, 0.52, 0.5] },
+  // Panel: más lejos que antes (0.33) para que entre el producto entero, con la base (en el celular se veía cortado).
+  panel:   { az: 18,  el: 40,  d: 0.58, t: [0.062, 0.155, 0.018], fov: 28, fx: 0.386, pool: [0.39, 0.56, 0.42] },
   display: { az: 0,   el: 70,  d: 0.33, t: [-0.03, 0.205, 0.006], fov: 30, fx: 0.584, pool: [0.57, 0.5, 0.46] },
   colors:  { az: -30, el: 14,  d: 0.95, t: [0, 0.11, 0],          fov: 24, fx: 0.492, pool: [0.48, 0.7, 0.3] },
 };
 // Ancho del producto en cada cuadro [izquierda, derecha, cortado: 1 abajo, 2 arriba, 3 los dos] (medido en las fotos 4K):
 // en el celular el producto se achica hasta entrar entero a lo ancho.
-const BX = { hero: [0.298, 0.63], side: [0.227, 0.883, 3], back: [0.358, 0.691], rear: [0.016, 0.925, 2], under: [0.239, 0.783, 1], panel: [0.013, 0.597, 3], display: [0.348, 0.82], colors: [0.366, 0.619] };
+const BX = { hero: [0.298, 0.63], side: [0.227, 0.883, 3], back: [0.358, 0.691], rear: [0.016, 0.925, 2], under: [0.239, 0.783, 1], panel: [0.212, 0.56], display: [0.348, 0.82], colors: [0.366, 0.619] };
 for (const [k, b] of Object.entries(BX)) VIEWS[k].bx = b;
 // Celular: recorte propio cuando el producto entero quedaría muy chico. Atrás: solo la zona del USB y la llave, así
 // se leen USB y POWER impresos (con todo el ancho el render medía ~240 px de alto y POWER unos 4 px).
@@ -52,14 +53,14 @@ export const FIT = {
   0.5: { box: [0.094, 0.99] },
   // Hands under: el borde de arriba del producto (donde está impreso cleanunit_1) queda bajo el encabezado, a la vista.
   4: { top: 0.011 },
-  5: { s: 0.84 },
+  5: { box: [0.06, 0.66], max: 1.6 }, // en compu, del display a la mitad del pie: las teclas grandes (en el celular entra entero)
   // span: [borde izquierdo del producto, borde derecho de las etiquetas] en el cuadro; entre el texto y el producto
   // queda lugar para las etiquetas de la izquierda.
   6: { box: [0.114, 0.936], s: 0.82, span: [0.348, 0.95] },
   7: { box: [0.172, 0.833] },
 };
 
-export const SHIFT = [[0, 0.16], [0.5, 0.14], [1, 0], [4, 0], [5, 0.3], [6, 0.04], [7, 0.08]];
+export const SHIFT = [[0, 0.16], [0.5, 0.14], [1, 0], [4, 0], [5, 0.37], [6, 0.04], [7, 0.08]];
 
 // Planos macro para la sección de detalles (fotos sueltas, 16:9). Mismo formato que VIEWS.
 export const MACROS = {
@@ -109,13 +110,13 @@ export const CALLOUTS = {
   ],
   // El sensor de movimiento está junto al pico (no está modelado): misma flecha, en modo auto dispensa solo.
   under: [{ text: 'DISPENSER + MOTION SENSOR', from: ['nozzle'], to: [0.86, 0.44] }],
+  // Pegadas a lo que señalan, con una línea recta y corta (side en compu, mside en el celular; main.js):
+  // DOSE al lado de la perilla, GEL SELECT debajo de las tres teclas, MODE y PUSH derecho a la derecha.
   panel: [
-    { text: 'DOSE', from: ['dose'], to: [0.16, 0.25], pill: true },
-    // Cerca de lo que señalan (las teclas están en y ≈ 0.39–0.47 del cuadro): GEL SELECT justo debajo del borde del
-    // panel, MODE y PUSH a la derecha de sus teclas.
-    { text: 'GEL SELECT', from: ['key1', 'key2', 'key3'], to: [0.25, 0.6], pill: true },
-    { text: 'MODE', from: ['mode'], to: [0.5, 0.37], pill: true },
-    { text: 'PUSH', from: ['push'], to: [0.5, 0.53], pill: true },
+    { text: 'DOSE', from: ['dose'], to: [0.3, 0.27], side: 'right', gap: 22, mside: 'left', mgap: 16, pill: true },
+    { text: 'GEL SELECT', from: ['key1', 'key2', 'key3'], to: [0.354, 0.478], side: 'below', gap: 6, mside: 'below', mgap: 4, pill: true },
+    { text: 'MODE', from: ['mode'], to: [0.5, 0.34], side: 'right', gap: 44, mside: 'right', mgap: 18, pill: true },
+    { text: 'PUSH', from: ['push'], to: [0.5, 0.433], side: 'right', gap: 44, mside: 'below', mgap: 16, pill: true }, // en el celular MODE y PUSH quedan a 15 px: PUSH va abajo
   ],
   display: [
     // A la altura de lo que señalan, a los costados del producto: líneas rectas que no se cruzan ni tapan lo impreso.
@@ -124,7 +125,7 @@ export const CALLOUTS = {
     { text: 'STATUS LED', from: ['led'], to: [0.24, 0.255], mto: [0.4, 0.15], pill: true },
     { text: 'DOSE REGULATOR', from: ['doseBar'], to: [0.24, 0.406], pill: true },
     // Solo los indicadores del display: las teclas y la perilla ya se señalan en la vista del panel.
-    { text: 'DISPENSE ANIMATION', from: ['moo'], to: [0.572, 0.07], mto: [0.572, 0.075], pill: true },
+    { text: 'DISPENSE ANIMATION', from: ['moo'], to: [0.572, 0.07], mside: 'above', mgap: 14, pill: true }, // en el celular, justo arriba de lo que señala
     { text: 'SELECTED GEL', from: ['gel'], to: [0.9, 0.29], mto: [0.74, 0.15], pill: true },
     // GEL LEVEL antes que EMPTY GEL: en el celular se ubican en ese orden y así entran las dos al costado.
     { text: 'GEL LEVEL', from: ['level'], to: [0.9, 0.445], pill: true, small: true },
