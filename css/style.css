@@ -218,7 +218,7 @@ p { margin: 0; }
 .duo-body > * { pointer-events: auto; max-width: 400px; }
 .duo-body h2 { font-size: clamp(36px, 4vw, 62px); line-height: 1; letter-spacing: -.02em; }
 .duo-body p:not(.label) { font-size: 16px; line-height: 1.55; color: #b9b9b6; max-width: 36ch; }
-.duo-body p.parts:not(.label) { display: flex; gap: 18px; margin: -6px 0 0; font: 400 11px/1.2 var(--font); letter-spacing: .16em; text-transform: uppercase; color: #5d5d5a; max-width: none; }
+.duo-body p.parts:not(.label) { display: flex; gap: 18px; margin: -6px 0 0; font: 400 11px/1.2 var(--font); letter-spacing: .16em; text-transform: uppercase; color: #5d5d5a; width: fit-content; max-width: none; }
 .duo-body .parts span { white-space: nowrap; transition: color .3s; }
 .duo-body .parts b { font-weight: 400; margin-right: 8px; }
 .duo-body .parts .on { color: #f2f2ee; }
