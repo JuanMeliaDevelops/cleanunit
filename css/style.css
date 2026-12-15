@@ -142,6 +142,8 @@ p { margin: 0; }
 .hot.power { cursor: pointer; }
 .hot.power::before { animation: none; opacity: 0; transition: opacity .18s; }
 .hot.power:hover::before, .hot.power:focus-visible::before { opacity: 1; }
+/* Con el mouse encima solo aparece el punto: sin el recuadro naranja (al tocarla y cambiar quedaba marcado). */
+.hot.power:hover:not(:focus-visible)::after { opacity: 0; }
 .hot.knob { left: -24px; top: -24px; width: 48px; height: 48px; touch-action: none; cursor: ew-resize; }
 /* --r = diámetro de la perilla en pantalla (lo pone main.js); el botón sigue siendo de 48 px para el dedo. */
 .hot.knob::before { right: auto; top: auto; inset: calc((48px - var(--r, 44px)) / 2); width: auto; height: auto; background: none; border: 1px solid rgba(236, 91, 37, .55); animation: none; }
@@ -460,7 +462,10 @@ p { margin: 0; }
   .top nav { display: none; }
   .top .by { margin-left: auto; border: 0; padding: 0; font-size: 12px; }
   /* Más alto que en compu: en el celular se scrollea rápido, así cada plano dura más y el giro va más lento. */
-  .step { min-height: 140vh; justify-content: flex-end !important; padding: 0 20px 7vh !important; gap: 14px; }
+  /* Menos pantalla en negro entre un texto y el siguiente: el que sigue aparece antes. */
+  .step { min-height: 110vh; justify-content: flex-end !important; padding: 0 20px 7vh !important; gap: 14px; }
+  /* Divisor más corto: queda pegado al texto y enseguida se pasa a la otra vista. */
+  .cut { height: 14vh; height: 14svh; }
   .step[data-side='right'] { align-items: flex-start; }
   .step > *, .step[data-side='right'] > * { width: auto; max-width: none; }
   .step:not(.step--hero) > :first-child { margin-top: auto; }

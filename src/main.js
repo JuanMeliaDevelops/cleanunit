@@ -3,7 +3,7 @@
 // guardada de cada pieza y el video de la interfaz se apoya sobre el display. Las teclas disparan cada animación.
 import { VIEWS, ORDER, FPT, KEYF, frameOf, ASPECT, CALLOUTS, HOTSPOTS, SHIFT, STOPS, FIT } from './views.js';
 import { sounds, cueSound, startMusic, stopMusic, musicOn, level, volume, setVolume, musicAt } from './sound.js';
-import { MASKS, MASK_W, MASK_H } from './masks.js';
+import { MASKS, MASK_W, MASK_H, SPAN } from './masks.js';
 import { mountDisplay, render as renderUI, state as ui, doseName, cost } from './display.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -186,6 +186,17 @@ function mobileView(v, W, w0) {
   const zoom = bx ? Math.min(1, (W - 24) / ((x1 - x0) * w0)) : 1;
   return { fx: zoom < 1 ? (x0 + x1) / 2 : V.mfx, zoom, fade: zoom < 1 && cut & 1 ? 1 : 0, fadeT: zoom < 1 && cut & 2 ? 1 : 0 };
 }
+// Centro del producto en cada cuadro (src/masks.js): en el celular, de los controles en adelante, el producto queda
+// centrado cuadro a cuadro y solo cambia la perspectiva (antes se corría a la izquierda en el medio del giro).
+const spanU = (() => { const b = Uint8Array.from(atob(SPAN), (ch) => ch.charCodeAt(0)); return new Uint16Array(b.buffer); })();
+function spanCenter(f) {
+  const i = Math.round(f);
+  for (let d = 0; d < 24; d++) for (const g of [i - d, i + d]) {
+    if (g < 0 || g * 2 + 1 >= spanU.length || spanU[g * 2] === 0xffff) continue;
+    return (spanU[g * 2] + spanU[g * 2 + 1]) / 2000;
+  }
+  return null;
+}
 function mobileAt(p, W, w0) {
   const i = Math.min(Math.floor(p), ORDER.length - 2);
   const A = mobileView(ORDER[i], W, w0), B = mobileView(ORDER[i + 1], W, w0);
@@ -253,12 +264,14 @@ function boxAt(p) {
     const top = duoTop();
     if (top < H) h = Math.max(W / ASPECT, Math.min(h, top - 10 - y));
     const m = mobileAt(p, W, h * ASPECT);
+    const centered = p >= pOf('panel') && p <= pOf('colors');
+    if (centered) m.fx = spanCenter(frameOf(p)) ?? m.fx;
     y += (h - h * m.zoom) / 2; // más chico: centrado en la misma franja
     h *= m.zoom;
     w = h * ASPECT;
     fade = m.fade;
     fadeT = m.fadeT;
-    x = clamp(W / 2 - m.fx * w, W - w, 0);
+    x = centered ? W / 2 - m.fx * w : clamp(W / 2 - m.fx * w, W - w, 0);
   } else {
     w = Math.max(W, H * ASPECT);
     h = w / ASPECT;
@@ -464,6 +477,8 @@ function drawCallouts(p, f) {
             if (best && s >= best.s) continue;
             if (hitAt(x, y, w, h)) continue;
             const mine = segsOf(x, y, w, h);
+            // Una línea horizontal que atraviesa el producto (etiqueta en la otra punta) cuesta según lo que cruza.
+            for (const a of mine) if (a[1] === a[3]) s += coverOf(c.view, Math.min(a[0], a[2]), a[1] - 2, Math.max(a[0], a[2]), a[1] + 2) * Math.abs(a[2] - a[0]) * 1.5;
             for (const a of mine) {
               for (const b of placedSegs) s += segHit(a, b) ? 400 : 0;
               for (const r of placedRects) s += segInRect(a, r) ? 400 : 0;
