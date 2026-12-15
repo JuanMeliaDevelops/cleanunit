@@ -3,6 +3,7 @@
 // guardada de cada pieza y el video de la interfaz se apoya sobre el display. Las teclas disparan cada animación.
 import { VIEWS, ORDER, FPT, KEYF, frameOf, ASPECT, CALLOUTS, HOTSPOTS, SHIFT, STOPS, FIT } from './views.js';
 import { sounds, cueSound, startMusic, stopMusic, musicOn, level, volume, setVolume, musicAt } from './sound.js';
+import { MASKS, MASK_W, MASK_H } from './masks.js';
 import { mountDisplay, render as renderUI, state as ui, doseName, cost } from './display.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -311,9 +312,43 @@ for (const [view, list] of Object.entries(CALLOUTS)) {
       svg.appendChild(d);
       return d;
     });
-    callouts.push({ ...c, k: pOf(view), label, path, dots });
+    callouts.push({ ...c, k: pOf(view), view, label, path, dots });
   }
 }
+// Silueta del producto en la parada (src/masks.js), como tabla de sumas: cuánto del producto tapa un rectángulo.
+const sat = {};
+function satOf(view) {
+  if (sat[view] !== undefined) return sat[view];
+  const b64 = MASKS[view];
+  if (!b64) return (sat[view] = null);
+  const bits = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)), W1 = MASK_W + 1;
+  const s = new Uint16Array(W1 * (MASK_H + 1));
+  for (let y = 0; y < MASK_H; y++) for (let x = 0; x < MASK_W; x++) {
+    const i = y * MASK_W + x, on = (bits[i >> 3] >> (i & 7)) & 1;
+    s[(y + 1) * W1 + x + 1] = on + s[y * W1 + x + 1] + s[(y + 1) * W1 + x] - s[y * W1 + x];
+  }
+  return (sat[view] = s);
+}
+// Fracción del rectángulo (px del cuadro) que cae sobre el producto.
+function coverOf(view, L, T, R, B) {
+  const s = satOf(view);
+  if (!s) return 0;
+  const W1 = MASK_W + 1, cx = MASK_W / rect.w, cy = MASK_H / rect.h;
+  const x0 = clamp(Math.floor(L * cx), 0, MASK_W), x1 = clamp(Math.ceil(R * cx), 0, MASK_W);
+  const y0 = clamp(Math.floor(T * cy), 0, MASK_H), y1 = clamp(Math.ceil(B * cy), 0, MASK_H);
+  const n = (x1 - x0) * (y1 - y0);
+  return n ? (s[y1 * W1 + x1] - s[y0 * W1 + x1] - s[y1 * W1 + x0] + s[y0 * W1 + x0]) / n : 0;
+}
+// Segmentos rectos [x1, y1, x2, y2] (horizontales o verticales): se cruzan o corren pegados uno sobre otro.
+function segHit(a, b) {
+  const av = a[0] === a[2], bv = b[0] === b[2];
+  const [ax0, ax1] = [Math.min(a[0], a[2]), Math.max(a[0], a[2])], [ay0, ay1] = [Math.min(a[1], a[3]), Math.max(a[1], a[3])];
+  const [bx0, bx1] = [Math.min(b[0], b[2]), Math.max(b[0], b[2])], [by0, by1] = [Math.min(b[1], b[3]), Math.max(b[1], b[3])];
+  if (av !== bv) return av ? a[0] > bx0 + 1 && a[0] < bx1 - 1 && b[1] > ay0 + 1 && b[1] < ay1 - 1 : b[0] > ax0 + 1 && b[0] < ax1 - 1 && a[1] > by0 + 1 && a[1] < by1 - 1;
+  if (av) return Math.abs(a[0] - b[0]) < 8 && ay0 < by1 && by0 < ay1;
+  return Math.abs(a[1] - b[1]) < 8 && ax0 < bx1 && bx0 < ax1;
+}
+const segInRect = (a, r) => Math.max(a[0], a[2]) > r[0] && Math.min(a[0], a[2]) < r[2] && Math.max(a[1], a[3]) > r[1] && Math.min(a[1], a[3]) < r[3];
 const anchorAt = (name, f) => [D.anchors[name][f * 2] * rect.w, D.anchors[name][f * 2 + 1] * rect.h];
 
 // Textos del recorrido: las etiquetas nunca se apoyan encima (se corren al costado o se esconden).
@@ -352,8 +387,15 @@ function drawCallouts(p, f) {
   const eg = callouts.find((c) => c.text === 'EMPTY GEL');
   disp.classList.toggle('hint', !!eg && !playing && !ui.level.includes(0) && !(c => c.small && isMobile())(eg) && calloutO(p, eg.k) > 0.3);
   const boxes = textBoxes();
+  // En el celular: líneas y etiquetas ya puestas, para que las siguientes no las crucen.
+  const placedSegs = [], placedRects = [];
+  // El lugar se calcula una vez por situación (cuadro, tamaño, textos a la vista) y se guarda: buscarlo cuesta.
+  const mkey = isMobile() ? [f, rect.w | 0, rect.h | 0, rect.x | 0, rect.y | 0, innerWidth, innerHeight, ...boxes.map((r) => (r.top | 0) + ',' + (r.left | 0))].join('|') : '';
   // La línea de estado también es un texto: las etiquetas no se le apoyan encima.
-  if (+statusEl.style.opacity > 0.05) boxes.push(statusEl.getBoundingClientRect());
+  // En el celular, con el producto quieto, las etiquetas tienen prioridad: si necesitan ese lugar la línea de estado
+  // se corre (el display ya muestra lo mismo).
+  const yieldSt = isMobile() && !playing;
+  if (+statusEl.style.opacity > 0.05 && !yieldSt) boxes.push(statusEl.getBoundingClientRect());
   // En el celular no hay lugar al costado del producto: las etiquetas tampoco tapan la pantalla del display.
   if (isMobile() && D.vis[f] > 0.3) {
     const q = D.quad.slice(f * 8, f * 8 + 8), xs = q.filter((_, i) => i % 2 === 0), ys = q.filter((_, i) => i % 2);
@@ -363,7 +405,11 @@ function drawCallouts(p, f) {
   // Lo que se ve del cuadro (en el celular el cuadro es más ancho que la pantalla).
   const pad = 14;
   const vx0 = -rect.x + pad, vx1 = -rect.x + innerWidth - pad;
-  const vy0 = Math.max(-rect.y + 64, pad), vy1 = Math.min(-rect.y + innerHeight, h) - pad;
+  // En el celular las etiquetas pueden salir del cuadro (arriba y abajo del producto suele quedar lo libre).
+  // Abajo, no más allá del texto de la parada (las etiquetas no se mezclan con él).
+  const textTop = Math.min(innerHeight, ...boxes.filter((r) => r.top > rect.y + 40 && r.top < innerHeight).map((r) => r.top));
+  const vy0 = isMobile() ? -rect.y + 64 + 14 : Math.max(-rect.y + 64, pad);
+  const vy1 = isMobile() ? Math.min(textTop - rect.y - 8, h + 70) : Math.min(-rect.y + innerHeight, h) - pad;
   for (const c of callouts) {
     const o = playing === 'full' ? 0 : calloutO(p, c.k);
     const to = (isMobile() && c.mto) || c.to;
@@ -374,14 +420,14 @@ function drawCallouts(p, f) {
     // En el celular las etiquetas chicas (detalles del display) no entran: quedan las principales.
     if (c.small && isMobile()) { c.label.style.opacity = 0; c.path.style.opacity = 0; c.dots.forEach((d) => (d.style.opacity = 0)); continue; }
     const pts = c.from.map((n) => anchorAt(n, f));
-    const lw = c.label.offsetWidth, lh = c.label.offsetHeight;
+    let lw = c.label.offsetWidth, lh = c.label.offsetHeight;
     let lx = clamp(to[0] * w, vx0 + lw / 2, vx1 - lw / 2);
     let ly = clamp(to[1] * h, vy0 + lh / 2, vy1 - lh / 2);
     // Si cae sobre un texto, se corre a la derecha del texto o, si ahí no entra, abajo; si tampoco, no se muestra.
     const m = 12;
-    const hitAt = (x, y) => {
-      const L = rect.x + x - lw / 2, T = rect.y + y - lh / 2;
-      return boxes.find((r) => L < r.right + m && L + lw > r.left - m && T < r.bottom + m && T + lh > r.top - m);
+    const hitAt = (x, y, w = lw, h = lh) => {
+      const L = rect.x + x - w / 2, T = rect.y + y - h / 2;
+      return boxes.find((r) => L < r.right + m && L + w > r.left - m && T < r.bottom + m && T + h > r.top - m);
     };
     let hidden = false;
     // En compu quedan fijas mientras se scrollea: si su lugar cae sobre la columna del texto de esa parada, van pegadas
@@ -396,14 +442,59 @@ function drawCallouts(p, f) {
       }
       hidden = !!hitAt(lx, ly);
     }
-    else for (let pass = 0; pass < 4; pass++) {
-      const hit = hitAt(lx, ly);
-      if (!hit) break;
-      const rx = hit.right + m - rect.x + lw / 2;
-      const dy = hit.bottom + m - rect.y + lh / 2;
-      if (rx + lw / 2 <= vx1 && !hitAt(rx, ly)) lx = rx;
-      else if (dy + lh / 2 <= vy1 && !hitAt(lx, dy)) ly = dy;
-      else { hidden = true; break; }
+    else {
+      // En el celular el producto ocupa casi todo el ancho: la etiqueta busca el lugar libre (fuera de la silueta del
+      // producto, de los textos y de las otras etiquetas) más cerca de lo que señala, sin que su línea cruce las de
+      // las otras ni pase por encima de sus etiquetas. Prueba en una línea y en dos renglones (entra en los costados).
+      const ax = pts.reduce((a, q) => a + q[0], 0) / pts.length, ay = pts.reduce((a, q) => a + q[1], 0) / pts.length;
+      const segsOf = (x, y, w, h) => {
+        if (Math.abs(ax - x) < w / 2 - 4) return [[ax, y + (ay > y ? h / 2 : -h / 2), ax, ay]];
+        const ex = x < ax ? x + w / 2 : x - w / 2;
+        return [[ex, y, ax, y], [ax, y, ax, ay]];
+      };
+      const find = (w, h) => {
+        let best = null;
+        for (let y = vy0 + h / 2; y <= vy1 - h / 2; y += 5) {
+          for (let x = vx0 + w / 2; x <= vx1 - w / 2; x += 5) {
+            const cov = coverOf(c.view, x - w / 2 - 4, y - h / 2 - 4, x + w / 2 + 4, y + h / 2 + 4);
+            if (cov > 0.04) continue;
+            // Lo más prolijo es una línea recta: alinearse con lo que señala pesa más que la distancia.
+            const straight = Math.abs(ax - x) < w / 2 - 4;
+            let s = (straight ? 0 : 60 + Math.abs(x - ax) * 1.5) + Math.abs(y - ay) * 0.6 + cov * 900;
+            if (best && s >= best.s) continue;
+            if (hitAt(x, y, w, h)) continue;
+            const mine = segsOf(x, y, w, h);
+            for (const a of mine) {
+              for (const b of placedSegs) s += segHit(a, b) ? 400 : 0;
+              for (const r of placedRects) s += segInRect(a, r) ? 400 : 0;
+            }
+            for (const b of placedSegs) s += segInRect(b, [x - w / 2 - 3, y - h / 2 - 3, x + w / 2 + 3, y + h / 2 + 3]) ? 400 : 0;
+            if (!best || s < best.s) best = { x, y, s, w, h };
+          }
+        }
+        return best;
+      };
+      const key = mkey + '#' + placedRects.length;
+      let best;
+      if (c.mk === key) best = c.mbest;
+      else {
+        // Tamaños en una línea y en dos renglones: se miden una vez por ancho de pantalla.
+        if (c.sizeW !== innerWidth) {
+          c.label.classList.remove('wrap'); const w1 = c.label.offsetWidth, h1 = c.label.offsetHeight;
+          c.label.classList.add('wrap'); c.sizes = [w1, h1, c.label.offsetWidth, c.label.offsetHeight]; c.sizeW = innerWidth;
+        }
+        const [w1, h1, w2, h2] = c.sizes;
+        const one = find(w1, h1), two = w2 < w1 - 8 ? find(w2, h2) : null;
+        best = two && (!one || two.s + 30 < one.s) ? { ...two, wrap: true } : one;
+        c.mk = key; c.mbest = best;
+      }
+      c.label.classList.toggle('wrap', !!best?.wrap);
+      // Si no queda un lugar limpio (sin cruces), mejor no mostrarla.
+      if (best && best.s < 300) {
+        lx = best.x; ly = best.y; lw = best.w; lh = best.h;
+        placedSegs.push(...segsOf(lx, ly, lw, lh));
+        placedRects.push([lx - lw / 2, ly - lh / 2, lx + lw / 2, ly + lh / 2]);
+      } else hidden = true;
     }
     if (hidden) {
       c.label.style.opacity = 0; c.path.style.opacity = 0; c.dots.forEach((d) => (d.style.opacity = 0));
@@ -423,7 +514,8 @@ function drawCallouts(p, f) {
       const x0 = Math.min(...xs), x1 = Math.max(...xs), mx = (x0 + x1) / 2;
       const up = ly < ys.reduce((a, b) => a + b) / ys.length;
       const by = up ? Math.min(...ys) - 22 : Math.max(...ys) + 22;
-      d = `M${ex},${ly} H${mx} V${by} M${x0},${by} H${x1}`;
+      // Con la etiqueta justo arriba o abajo del grupo, la línea sale derecho de su borde.
+      d = Math.abs(mx - lx) < lw / 2 - 4 ? `M${mx},${ly + (up ? lh / 2 : -lh / 2)} V${by} M${x0},${by} H${x1}` : `M${ex},${ly} H${mx} V${by} M${x0},${by} H${x1}`;
       for (const [x, y] of pts) d += ` M${x},${by} V${y}`;
     } else {
       const [x, y] = pts[0];
@@ -434,6 +526,10 @@ function drawCallouts(p, f) {
     c.path.setAttribute('d', d);
     c.dots.forEach((dot, i) => { dot.setAttribute('cx', pts[i][0]); dot.setAttribute('cy', pts[i][1]); });
   }
+  if (yieldSt) {
+    const s = statusEl.getBoundingClientRect(), m = 6;
+    statusEl.classList.toggle('yield', placedRects.some((r) => rect.x + r[0] < s.right + m && rect.x + r[2] > s.left - m && rect.y + r[1] < s.bottom + m && rect.y + r[3] > s.top - m));
+  } else statusEl.classList.remove('yield');
 }
 
 // ---------- Display: dibujo en vivo (src/display.js) y videos de acción, apoyados sobre el vidrio ----------

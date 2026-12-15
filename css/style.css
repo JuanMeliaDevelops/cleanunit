@@ -164,6 +164,7 @@ p { margin: 0; }
   background: rgba(20, 20, 22, .82); border: 1px solid #2a2a2c; color: #e9e9e7; backdrop-filter: blur(8px);
   font: 400 11px/1 var(--mono); letter-spacing: .1em; pointer-events: none;
 }
+.status.yield { opacity: 0 !important; }
 .status i { width: 6px; height: 6px; border-radius: 50%; background: #5d5d5d; }
 .stage.live .status i { background: var(--orange); animation: blink 1s steps(2) infinite; }
 @keyframes blink { 50% { opacity: .25; } }
@@ -483,6 +484,8 @@ p { margin: 0; }
   .deck button.wide { padding: 0 11px; font-size: 11px; }
   .callout { font-size: 9.5px; letter-spacing: .12em; }
   .callout.pill { font-size: 9px; padding: 5px 8px; }
+  /* Sin lugar al costado en una línea: en dos renglones, angosta. */
+  .callout.wrap { white-space: normal; width: max-content; max-width: 74px; line-height: 1.3; text-align: center; }
   .sec-head { grid-template-columns: 1fr; }
   .macros { grid-template-columns: 1fr; }
   .macros figure.wide { aspect-ratio: 16 / 9; }
