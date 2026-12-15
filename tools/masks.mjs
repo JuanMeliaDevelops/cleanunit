@@ -12,7 +12,16 @@ for (const v of VIEWS) {
     .resize(W, H, { kernel: 'cubic' }).raw().toBuffer({ resolveWithObject: true });
   const bits = new Uint8Array(Math.ceil((W * H) / 8));
   let n = 0;
-  for (let i = 0; i < W * H; i++) if (data[i] > 110) { bits[i >> 3] |= 1 << (i & 7); n++; }
+  // Huecos dentro del producto (entre el panel y el pie, el fondo que se ve a través) cuentan como producto: una
+  // etiqueta ahí queda metida adentro. Lleno lo que tiene producto arriba y abajo en su columna.
+  const on = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) on[i] = data[i] > 110 ? 1 : 0;
+  for (let x = 0; x < W; x++) {
+    let y0 = -1, y1 = -1;
+    for (let y = 0; y < H; y++) if (on[y * W + x]) { if (y0 < 0) y0 = y; y1 = y; }
+    for (let y = y0 + 1; y0 >= 0 && y < y1; y++) on[y * W + x] = 1;
+  }
+  for (let i = 0; i < W * H; i++) if (on[i]) { bits[i >> 3] |= 1 << (i & 7); n++; }
   out[v] = Buffer.from(bits).toString('base64');
   console.log(v, Math.round((n / (W * H)) * 100) + '%');
 }

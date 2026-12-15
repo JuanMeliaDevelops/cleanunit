@@ -469,7 +469,7 @@ function drawCallouts(p, f) {
         let best = null;
         for (let y = vy0 + h / 2; y <= vy1 - h / 2; y += 5) {
           for (let x = vx0 + w / 2; x <= vx1 - w / 2; x += 5) {
-            const cov = coverOf(c.view, x - w / 2 - 4, y - h / 2 - 4, x + w / 2 + 4, y + h / 2 + 4);
+            const cov = coverOf(c.view, x - w / 2 - 9, y - h / 2 - 9, x + w / 2 + 9, y + h / 2 + 9); // con aire alrededor
             if (cov > 0.04) continue;
             // Lo más prolijo es una línea recta: alinearse con lo que señala pesa más que la distancia.
             const straight = Math.abs(ax - x) < w / 2 - 4;
@@ -515,7 +515,8 @@ function drawCallouts(p, f) {
       c.label.style.opacity = 0; c.path.style.opacity = 0; c.dots.forEach((d) => (d.style.opacity = 0));
       continue;
     }
-    const leftOfAnchor = lx < pts[0][0];
+    // Lado de la etiqueta respecto de lo que señala (con varias piezas, del centro del grupo): la línea sale de ese borde.
+    const leftOfAnchor = lx < pts.reduce((a, q) => a + q[0], 0) / pts.length;
     const gap = 10;
     const ex = leftOfAnchor ? lx + lw / 2 + gap : lx - lw / 2 - gap;
     c.label.style.transform = `translate(${lx - lw / 2}px, ${ly - lh / 2}px)`;
