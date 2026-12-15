@@ -469,8 +469,8 @@ p { margin: 0; }
   /* Más alto que en compu: en el celular se scrollea rápido, así cada plano dura más y el giro va más lento. */
   /* Menos pantalla en negro entre un texto y el siguiente: el que sigue aparece antes. */
   .step { min-height: 110vh; justify-content: flex-end !important; padding: 0 20px 7vh !important; gap: 14px; }
-  /* Divisor más corto: queda pegado al texto y enseguida se pasa a la otra vista. */
-  .cut { height: 14vh; height: 14svh; }
+  /* Divisor más corto que en compu, pero con cuerpo (14 → 24, un 70% más): con menos quedaba raro en la transición. */
+  .cut { height: 24vh; height: 24svh; }
   .step[data-side='right'] { align-items: flex-start; }
   .step > *, .step[data-side='right'] > * { width: auto; max-width: none; }
   .step:not(.step--hero) > :first-child { margin-top: auto; }
