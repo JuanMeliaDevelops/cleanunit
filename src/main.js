@@ -1225,7 +1225,11 @@ const decks = [
 ].filter((d) => d.el).map((d) => ({ ...d, btns: $$('button', d.el), state: null }));
 const DEFAULT_UI = () => ({ gel: 1, dose: 0.45, manual: false, level: [6, 9, 8] });
 const atDefault = () => { const d = DEFAULT_UI(); return ui.gel === d.gel && ui.dose === d.dose && ui.manual === d.manual && ui.level.every((v, i) => v === d.level[i]); };
+// 06: marca si las flechas señalan las teclas (a) o los indicadores del display (b).
+const parts = $$('.duo-body .parts [data-part]');
 function syncDecks(p, f) {
+  const part = p < (pOf('panel') + pOf('display')) / 2 ? 'panel' : 'display';
+  for (const s of parts) s.classList.toggle('on', s.dataset.part === part);
   for (const d of decks) {
     // Mientras corre la demo completa su botón sigue activo (sirve para frenarla).
     const on = d.on(p, f) || (playing === 'full' && d.btns.some((b) => b.dataset.act === 'full'));
