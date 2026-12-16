@@ -481,6 +481,8 @@ p { margin: 0; }
   /* Abajo también se esfuma (en el margen de abajo, debajo del último texto): si terminaba en .9, al pasar entre
      dos textos quedaba un corte recto y oscuro sobre el producto. */
   .step:not(.step--hero) { background: linear-gradient(to top, transparent 0, rgba(11,11,12,.9) 5vh, rgba(11,11,12,.62) 20vh, rgba(11,11,12,.28) 36vh, transparent 52vh); }
+  /* 04 termina pegado al divisor: fondo lleno abajo, sin la franja clara del producto entre el texto y el corte */
+  #rear { background: linear-gradient(to top, var(--bg) 0, var(--bg) 7vh, rgba(11,11,12,.9) 11vh, rgba(11,11,12,.62) 24vh, rgba(11,11,12,.28) 40vh, transparent 56vh); }
   .step:not(.step--hero) > *, .duo-body > * { text-shadow: 0 1px 14px rgba(0,0,0,.75), 0 0 2px rgba(0,0,0,.5); }
   .step--hero { background: linear-gradient(to top, transparent 0, var(--bg) 7vh, rgba(11,11,12,.9) 22%, transparent 38%); }
   .step h2 { font-size: 34px; }
