@@ -402,6 +402,7 @@ function colRight(k, x) {
   colCache.set(key, r);
   return r;
 }
+let lastSY = 0;
 function drawCallouts(p, f) {
   const { w, h } = rect;
   // Con la flecha EMPTY GEL a la vista y ninguna cápsula vacía, el display muestra el Ø (cápsula vacía) de muestra.
@@ -431,11 +432,21 @@ function drawCallouts(p, f) {
   const textTop = Math.min(innerHeight, ...boxes.filter((r) => !r.disp && r.top > rect.y + 40 && r.top < innerHeight).map((r) => r.top));
   const vy0 = isMobile() ? -rect.y + 64 + 14 : Math.max(-rect.y + 64, pad);
   const vy1 = isMobile() ? Math.min(textTop - rect.y - 8, h + 70) : Math.min(-rect.y + innerHeight, h) - pad;
-  // Celular, 06 y 07: cuando el texto de 06 se suelta y sube, las etiquetas se apagan con él (no se reacomodan).
+  // Celular: una etiqueta ya ubicada no se corre; cuando un texto le pasa por encima se va apagando (del todo cuando
+  // el texto la cubre entera), no antes.
+  const textOnly = isMobile() ? boxes.filter((r) => !r.disp) : [];
+  // Con el texto de 06 ya suelto (subiendo), lo que se apagó queda apagado: no vuelve a aparecer cuando el texto pasó.
+  // Al volver a subir, sí reaparecen a medida que el texto se aleja.
   const duoB = isMobile() ? duoEls[0]?.parentElement.getBoundingClientRect().top ?? 0 : 0;
-  const leave = clamp(1 + Math.min(0, duoB) / 70);
+  const goingUp = scrollY < lastSY;
+  lastSY = scrollY;
+  const coveredBy = (L, T, lw, lh) => {
+    let d = 0;
+    for (const r of textOnly) if (L < r.right && L + lw > r.left && T < r.bottom && T + lh > r.top) d = Math.max(d, Math.min(T + lh - r.top, r.bottom - T, lh));
+    return clamp(1 - d / lh);
+  };
   for (const c of callouts) {
-    const o = playing === 'full' ? 0 : calloutO(p, c.k) * (c.view === 'panel' || c.view === 'display' ? leave : 1);
+    const o = playing === 'full' ? 0 : calloutO(p, c.k);
     const to = (isMobile() && c.mto) || c.to;
     c.label.style.opacity = o;
     c.path.style.opacity = o;
@@ -443,7 +454,9 @@ function drawCallouts(p, f) {
     if (o <= 0) continue;
     // En el celular algunas no van en esta vista (mhide en views.js).
     if (c.mhide && isMobile()) { c.label.style.opacity = 0; c.path.style.opacity = 0; c.dots.forEach((d) => (d.style.opacity = 0)); continue; }
-    const pts = c.from.map((n) => anchorAt(n, f));
+    // off / moff (views.js): el punto se corre al borde de la tecla, así la línea no tapa lo impreso (MODE, PUSH, 1·2·3).
+    const off = isMobile() ? c.moff : c.off;
+    const pts = c.from.map((n) => anchorAt(n, f)).map(([x, y]) => (off ? [x + off[0] * w, y + off[1] * h] : [x, y]));
     let lw = c.label.offsetWidth, lh = c.label.offsetHeight;
     let lx = clamp(to[0] * w, vx0 + lw / 2, vx1 - lw / 2);
     let ly = clamp(to[1] * h, vy0 + lh / 2, vy1 - lh / 2);
@@ -453,7 +466,7 @@ function drawCallouts(p, f) {
       const L = rect.x + x - w / 2, T = rect.y + y - h / 2;
       return boxes.find((r) => L < r.right + m && L + w > r.left - m && T < r.bottom + m && T + h > r.top - m);
     };
-    let hidden = false;
+    let hidden = false, mul = 1;
     // side / mside (views.js): la etiqueta va pegada a lo que señala, a un lado, con una línea recta y corta.
     // No se reacomoda: si un texto o el encabezado le pasa por encima, se apaga.
     const side = isMobile() ? c.mside : c.side;
@@ -477,8 +490,10 @@ function drawCallouts(p, f) {
       }
       const L = rect.x + lx - lw / 2, T = rect.y + ly - lh / 2;
       // El vidrio del display no cuenta: estas van pegadas a sus teclas, fuera de la pantalla.
-      const over = boxes.some((r) => !r.disp && L < r.right + 6 && L + lw > r.left - 6 && T < r.bottom + 6 && T + lh > r.top - 6);
-      hidden = over || L < 6 || L + lw > innerWidth - 6 || T < 64 || T + lh > innerHeight;
+      // Compu: si un texto la tapa, se esconde. Celular: se va apagando a medida que el texto le pasa por encima.
+      const over = !isMobile() && boxes.some((r) => !r.disp && L < r.right + 6 && L + lw > r.left - 6 && T < r.bottom + 6 && T + lh > r.top - 6);
+      if (isMobile()) mul = coveredBy(L, T, lw, lh);
+      hidden = over || mul <= 0 || L < 6 || L + lw > innerWidth - 6 || T < 64 || T + lh > innerHeight;
       if (!hidden && isMobile()) {
         placedRects.push([lx - lw / 2, ly - lh / 2, lx + lw / 2, ly + lh / 2]);
         const ex = lx < ax ? lx + lw / 2 : lx - lw / 2;
@@ -544,7 +559,8 @@ function drawCallouts(p, f) {
         && !placedSegs.some((s) => segInRect(s, [b.x - b.w / 2 - 3, b.y - b.h / 2 - 3, b.x + b.w / 2 + 3, b.y + b.h / 2 + 3]));
       let best, frozen = false;
       // Ya ubicada en este cuadro: se queda ahí. Si un texto le pasa por encima, se apaga (no se corre).
-      if (c.sk === skey && c.mbest && c.mbest.s < 600) { best = c.mbest; frozen = true; }
+      // (guardada en proporción del cuadro: si el producto crece cuando el texto se va, la etiqueta lo acompaña)
+      if (c.sk === skey && c.mbest && c.mbest.s < 600) { best = { ...c.mbest, x: (c.mbest.x * w) / c.mbest.fw, y: (c.mbest.y * h) / c.mbest.fh }; frozen = true; }
       else if (c.sk === skey && still(c.mbest)) best = c.mbest;
       else if (c.mk === key) best = c.mbest;
       else {
@@ -562,23 +578,29 @@ function drawCallouts(p, f) {
         const [w1, h1, w2, h2] = c.sizes;
         const one = find(w1, h1), two = w2 < w1 - 8 ? find(w2, h2) : null;
         best = two && (!one || two.s + 30 < one.s) ? { ...two, wrap: true } : one;
+        if (best) { best.fw = w; best.fh = h; }
         c.mk = key; c.mbest = best;
       }
       c.sk = skey;
       c.label.classList.toggle('wrap', !!best?.wrap);
       c.label.style.width = best?.wrap ? c.wrapW + 'px' : '';
       // Si no queda un lugar limpio (sin cruces), mejor no mostrarla.
-      if (best && best.s < 600 && frozen && hitAt(best.x, best.y, best.w, best.h)) hidden = true;
+      if (best && best.s < 600 && frozen && (mul = coveredBy(rect.x + best.x - best.w / 2, rect.y + best.y - best.h / 2, best.w, best.h)) <= 0) hidden = true;
       else if (best && best.s < 600) {
         lx = best.x; ly = best.y; lw = best.w; lh = best.h;
         placedSegs.push(...segsOf(lx, ly, lw, lh));
         placedRects.push([lx - lw / 2, ly - lh / 2, lx + lw / 2, ly + lh / 2]);
       } else hidden = true;
     }
+    if (isMobile()) {
+      if (duoB < 0 && !goingUp) { c.mulMin = Math.min(c.mulMin ?? 1, hidden ? 0 : mul); mul = c.mulMin; if (mul <= 0) hidden = true; }
+      else c.mulMin = hidden ? 0 : mul;
+    }
     if (hidden) {
       c.label.style.opacity = 0; c.path.style.opacity = 0; c.dots.forEach((d) => (d.style.opacity = 0));
       continue;
     }
+    if (mul < 1) { const om = o * mul; c.label.style.opacity = om; c.path.style.opacity = om; c.dots.forEach((d) => (d.style.opacity = om)); }
     // Lado de la etiqueta respecto de lo que señala (con varias piezas, del centro del grupo): la línea sale de ese borde.
     const leftOfAnchor = lx < pts.reduce((a, q) => a + q[0], 0) / pts.length;
     const gap = 10;

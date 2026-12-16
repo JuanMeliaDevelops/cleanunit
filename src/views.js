@@ -113,10 +113,12 @@ export const CALLOUTS = {
   // Pegadas a lo que señalan, con una línea recta y corta (side en compu, mside en el celular; main.js):
   // DOSE al lado de la perilla, GEL SELECT debajo de las tres teclas, MODE y PUSH derecho a la derecha.
   panel: [
-    { text: 'DOSE', from: ['dose'], to: [0.3, 0.27], side: 'right', gap: 22, mside: 'left', mgap: 16, pill: true },
-    { text: 'GEL SELECT', from: ['key1', 'key2', 'key3'], to: [0.354, 0.478], side: 'below', gap: 6, mside: 'below', mgap: 4, pill: true },
-    { text: 'MODE', from: ['mode'], to: [0.5, 0.34], side: 'right', gap: 44, mside: 'right', mgap: 18, pill: true },
-    { text: 'PUSH', from: ['push'], to: [0.5, 0.433], side: 'right', gap: 44, mside: 'below', mgap: 16, pill: true }, // en el celular MODE y PUSH quedan a 15 px: PUSH va abajo
+    // El punto va al borde de la perilla o de la tecla (off/moff, en fracción del cuadro): la línea no pasa por lo impreso.
+    { text: 'DOSE', from: ['dose'], to: [0.3, 0.27], side: 'right', gap: 32, off: [0.011, 0], mside: 'left', mgap: 20, moff: [-0.011, 0], pill: true },
+    { text: 'GEL SELECT', from: ['key1', 'key2', 'key3'], to: [0.354, 0.478], side: 'below', gap: 16, off: [0, 0.014], mside: 'below', mgap: 10, moff: [0, 0.014], pill: true },
+    { text: 'MODE', from: ['mode'], to: [0.5, 0.34], side: 'right', gap: 40, off: [0.012, 0], mside: 'right', mgap: 18, moff: [0.012, 0], pill: true },
+    // en el celular MODE y PUSH quedan a 15 px de altura: PUSH va abajo
+    { text: 'PUSH', from: ['push'], to: [0.5, 0.433], side: 'right', gap: 40, off: [0.0135, 0], mside: 'below', mgap: 14, moff: [0, 0.016], pill: true },
   ],
   display: [
     // A la altura de lo que señalan, a los costados del producto: líneas rectas que no se cruzan ni tapan lo impreso.
