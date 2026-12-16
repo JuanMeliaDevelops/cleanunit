@@ -234,7 +234,7 @@ function duoTop(p, H) {
   for (const e of duoEls) { const r = e.getBoundingClientRect(); if (r.height) t = Math.min(t, r.top - bodyTop); }
   if (t === Infinity) return t;
   const base = t + Math.max(0, -bodyTop);
-  const k = clamp((p - pOf('under')) / (pOf('panel') - pOf('under')));
+  const k = clamp((p - (pOf('under') + pOf('panel')) / 2) / ((pOf('panel') - pOf('under')) / 2));
   return k >= 1 ? base : lerp(H, base, ease(k));
 }
 // En compu, cuánto se achica el cuadro y a qué altura va en cada parada (FIT en views.js), según la pantalla.
@@ -552,7 +552,9 @@ function drawCallouts(p, f) {
       // Fija mientras se lee: con el mismo cuadro y tamaño, la etiqueta se queda donde estaba (se mueve solo con el
       // producto) mientras ese lugar siga libre. Antes se buscaba de nuevo con cada píxel de scroll (el texto que
       // sube cambia lo libre) y las etiquetas saltaban de un lado a otro.
-      const skey = [f, innerWidth, innerHeight].join('|');
+      // Solo en el panel y el display (06): ahí quedan quietas y se apagan con el texto. Las demás vistas, como antes.
+      const fixedView = c.view === 'panel' || c.view === 'display';
+      const skey = (fixedView ? [f, innerWidth, innerHeight] : [f, rect.w | 0, rect.h | 0, innerWidth, innerHeight]).join('|');
       const still = (b) => b && b.s < 600 && b.y - b.h / 2 >= vy0 - 1 && b.y + b.h / 2 <= vy1 + 1 && b.x - b.w / 2 >= vx0 - 1 && b.x + b.w / 2 <= vx1 + 1
         && !hitAt(b.x, b.y, b.w, b.h)
         && !segsOf(b.x, b.y, b.w, b.h).some((a) => placedSegs.some((s) => segHit(a, s)) || placedRects.some((r) => segInRect(a, r)))
@@ -560,7 +562,7 @@ function drawCallouts(p, f) {
       let best, frozen = false;
       // Ya ubicada en este cuadro: se queda ahí. Si un texto le pasa por encima, se apaga (no se corre).
       // (guardada en proporción del cuadro: si el producto crece cuando el texto se va, la etiqueta lo acompaña)
-      if (c.sk === skey && c.mbest && c.mbest.s < 600) { best = { ...c.mbest, x: (c.mbest.x * w) / c.mbest.fw, y: (c.mbest.y * h) / c.mbest.fh }; frozen = true; }
+      if (fixedView && c.sk === skey && c.mbest && c.mbest.s < 600) { best = { ...c.mbest, x: (c.mbest.x * w) / c.mbest.fw, y: (c.mbest.y * h) / c.mbest.fh }; frozen = true; }
       else if (c.sk === skey && still(c.mbest)) best = c.mbest;
       else if (c.mk === key) best = c.mbest;
       else {
@@ -592,7 +594,7 @@ function drawCallouts(p, f) {
         placedRects.push([lx - lw / 2, ly - lh / 2, lx + lw / 2, ly + lh / 2]);
       } else hidden = true;
     }
-    if (isMobile()) {
+    if (isMobile() && (c.view === 'panel' || c.view === 'display')) {
       if (duoB < 0 && !goingUp) { c.mulMin = Math.min(c.mulMin ?? 1, hidden ? 0 : mul); mul = c.mulMin; if (mul <= 0) hidden = true; }
       else c.mulMin = hidden ? 0 : mul;
     }
