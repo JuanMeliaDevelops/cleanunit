@@ -515,9 +515,8 @@ p { margin: 0; }
   .duo-body .try { display: none; }
   .duo-body > * { max-width: none; }
   .duo-body h2 { font-size: 30px; }
-  /* Todo el ancho: el límite de renglón de compu (34–36 caracteres) dejaba un hueco a la derecha. */
+  /* 06 a todo el ancho: el límite de renglón de compu (36 caracteres) dejaba un hueco a la derecha. */
   .duo-body p:not(.label) { font-size: 14px; line-height: 1.45; max-width: none; }
-  .step p:not(.label) { max-width: none; }
   .gels li { font-size: 13px; }
   .foot .row { flex-direction: column; align-items: flex-start; }
   .colors { padding: 12vh 16px 12vh; }
