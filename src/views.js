@@ -109,7 +109,8 @@ export const CALLOUTS = {
     { text: 'POWER SWITCH', from: ['power'], to: [0.86, 0.3], pill: true },
   ],
   // El sensor de movimiento está junto al pico (no está modelado): misma flecha, en modo auto dispensa solo.
-  under: [{ text: 'DISPENSER + MOTION SENSOR', from: ['nozzle'], to: [0.86, 0.44] }],
+  // En el celular: en un renglón, abajo del pico, con una línea recta y corta; no se reacomoda (se apaga con el texto).
+  under: [{ text: 'DISPENSER + MOTION SENSOR', from: ['nozzle'], to: [0.86, 0.44], mside: 'below', mgap: 46 }],
   // Pegadas a lo que señalan, con una línea recta y corta (side en compu, mside en el celular; main.js):
   // DOSE al lado de la perilla, GEL SELECT debajo de las tres teclas, MODE y PUSH derecho a la derecha.
   panel: [
@@ -124,14 +125,15 @@ export const CALLOUTS = {
     // A la altura de lo que señalan, a los costados del producto: líneas rectas que no se cruzan ni tapan lo impreso.
     // mto = lugar en el celular (no hay costados): las de la fila de arriba del display van arriba del vidrio,
     // así sus líneas bajan sin cruzar la interfaz.
-    { text: 'STATUS LED', from: ['led'], to: [0.24, 0.255], mto: [0.4, 0.15], pill: true },
-    { text: 'DOSE REGULATOR', from: ['doseBar'], to: [0.24, 0.406], pill: true },
+    { text: 'STATUS LED', from: ['led'], to: [0.24, 0.255], mside: 'above', mgap: 14, malign: 'end', pill: true },
+    { text: 'DOSE REGULATOR', from: ['doseBar'], to: [0.24, 0.406], mside: 'left', mgap: 8, mwrap: true, pill: true },
     // Solo los indicadores del display: las teclas y la perilla ya se señalan en la vista del panel.
     { text: 'DISPENSE ANIMATION', from: ['moo'], to: [0.572, 0.07], mside: 'above', mgap: 14, pill: true }, // en el celular, justo arriba de lo que señala
-    { text: 'SELECTED GEL', from: ['gel'], to: [0.9, 0.29], mto: [0.74, 0.15], pill: true },
+    { text: 'SELECTED GEL', from: ['gel'], to: [0.9, 0.29], mside: 'above', mgap: 14, malign: 'start', pill: true },
     // GEL LEVEL antes que EMPTY GEL: en el celular se ubican en ese orden y así entran las dos al costado.
-    { text: 'GEL LEVEL', from: ['level'], to: [0.9, 0.445], pill: true, small: true },
-    { text: 'EMPTY GEL', from: ['empty'], to: [0.9, 0.36], pill: true, small: true },
+    { text: 'GEL LEVEL', from: ['level'], to: [0.9, 0.445], mside: 'right', mgap: 8, pill: true, small: true },
+    // en el celular, a la derecha del vidrio, debajo de GEL LEVEL (la línea dobla una vez)
+    { text: 'EMPTY GEL', from: ['empty'], to: [0.9, 0.36], mside: 'right', mgap: 8, mdy: 34, pill: true, small: true },
   ],
 };
 

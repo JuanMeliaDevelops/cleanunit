@@ -417,7 +417,7 @@ function drawCallouts(p, f) {
   // En el celular, con el producto quieto, las etiquetas tienen prioridad: si necesitan ese lugar la línea de estado
   // se corre (el display ya muestra lo mismo).
   const yieldSt = isMobile() && !playing;
-  if (+statusEl.style.opacity > 0.05 && !yieldSt) boxes.push(statusEl.getBoundingClientRect());
+  if (+statusEl.style.opacity > 0.05 && !yieldSt) { const r = statusEl.getBoundingClientRect(); boxes.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom, st: true }); }
   // En el celular no hay lugar al costado del producto: las etiquetas tampoco tapan la pantalla del display.
   if (isMobile() && D.vis[f] > 0.3) {
     const q = D.quad.slice(f * 8, f * 8 + 8), xs = q.filter((_, i) => i % 2 === 0), ys = q.filter((_, i) => i % 2);
@@ -434,7 +434,7 @@ function drawCallouts(p, f) {
   const vy1 = isMobile() ? Math.min(textTop - rect.y - 8, h + 70) : Math.min(-rect.y + innerHeight, h) - pad;
   // Celular: una etiqueta ya ubicada no se corre; cuando un texto le pasa por encima se va apagando (del todo cuando
   // el texto la cubre entera), no antes.
-  const textOnly = isMobile() ? boxes.filter((r) => !r.disp) : [];
+  const textOnly = isMobile() ? boxes.filter((r) => !r.disp && !r.st) : [];
   // Con el texto de 06 ya suelto (subiendo), lo que se apagó queda apagado: no vuelve a aparecer cuando el texto pasó.
   // Al volver a subir, sí reaparecen a medida que el texto se aleja.
   const duoB = isMobile() ? duoEls[0]?.parentElement.getBoundingClientRect().top ?? 0 : 0;
@@ -472,12 +472,38 @@ function drawCallouts(p, f) {
     const side = isMobile() ? c.mside : c.side;
     if (side) {
       c.label.classList.remove('wrap'); c.label.style.width = '';
+      // mwrap (celular): en dos renglones, para que entre al costado del vidrio.
+      if (isMobile() && c.mwrap) {
+        c.label.classList.add('wrap');
+        const rg = document.createRange(); rg.selectNodeContents(c.label);
+        const cs = getComputedStyle(c.label), tw = Math.max(...[...rg.getClientRects()].map((r) => r.width));
+        c.label.style.width = Math.ceil(tw + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 2) + 'px';
+      }
       lw = c.label.offsetWidth; lh = c.label.offsetHeight;
       const gap = (isMobile() ? c.mgap : c.gap) ?? 26;
       const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
       const ax = xs.reduce((a, b) => a + b) / xs.length, ay = ys.reduce((a, b) => a + b) / ys.length;
-      if (side === 'left') { lx = Math.min(...xs) - gap - lw / 2; ly = ay; }
-      else if (side === 'right') { lx = Math.max(...xs) + gap + lw / 2; ly = ay; }
+      if (side === 'left') {
+        // Igual que a la derecha: si señala algo del vidrio, la etiqueta va afuera, antes del borde izquierdo.
+        let left = Math.min(...xs);
+        if (D.vis[f] > 0.3) {
+          const q = D.quad.slice(f * 8, f * 8 + 8), qx = q.filter((_, i) => i % 2 === 0).map((v) => v * w), qy = q.filter((_, i) => i % 2).map((v) => v * h);
+          if (ax > Math.min(...qx) && ax < Math.max(...qx) && ay > Math.min(...qy) && ay < Math.max(...qy)) left = Math.min(left, Math.min(...qx));
+        }
+        lx = left - gap - lw / 2; ly = ay;
+        if (isMobile()) lx = Math.max(lx, -rect.x + 7 + lw / 2);
+      }
+      else if (side === 'right') {
+        // Si lo que señala está en el vidrio del display, la etiqueta va afuera, pasando el borde derecho del vidrio.
+        let right = Math.max(...xs);
+        if (D.vis[f] > 0.3) {
+          const q = D.quad.slice(f * 8, f * 8 + 8), qx = q.filter((_, i) => i % 2 === 0).map((v) => v * w), qy = q.filter((_, i) => i % 2).map((v) => v * h);
+          if (ax > Math.min(...qx) && ax < Math.max(...qx) && ay > Math.min(...qy) && ay < Math.max(...qy)) right = Math.max(right, Math.max(...qx));
+        }
+        lx = right + gap + lw / 2; ly = ay + ((isMobile() ? c.mdy : c.dy) ?? 0);
+        // En el celular no se sale de la pantalla: si no entra, se arrima al borde (sin volver a pisar el vidrio de más).
+        if (isMobile()) lx = Math.min(lx, -rect.x + innerWidth - 7 - lw / 2);
+      }
       else if (side === 'below') { lx = (Math.min(...xs) + Math.max(...xs)) / 2; ly = Math.max(...ys) + (pts.length > 1 ? 22 : 0) + gap + lh / 2; }
       else {
         // Arriba: si lo que señala está en el vidrio del display, la etiqueta va justo arriba del vidrio (no lo tapa).
@@ -488,6 +514,10 @@ function drawCallouts(p, f) {
         }
         lx = (Math.min(...xs) + Math.max(...xs)) / 2; ly = top - gap - lh / 2;
       }
+      // malign (celular): 'end' = la etiqueta termina justo pasando el punto, 'start' = empieza justo antes (la línea
+      // baja recta desde su borde); así tres etiquetas entran en una fila arriba del vidrio sin pisarse.
+      const al = isMobile() ? c.malign : c.align;
+      if (al === 'end') lx = ax + 12 - lw / 2; else if (al === 'start') lx = ax - 12 + lw / 2;
       const L = rect.x + lx - lw / 2, T = rect.y + ly - lh / 2;
       // El vidrio del display no cuenta: estas van pegadas a sus teclas, fuera de la pantalla.
       // Compu: si un texto la tapa, se esconde. Celular: se va apagando a medida que el texto le pasa por encima.
@@ -593,6 +623,12 @@ function drawCallouts(p, f) {
         placedSegs.push(...segsOf(lx, ly, lw, lh));
         placedRects.push([lx - lw / 2, ly - lh / 2, lx + lw / 2, ly + lh / 2]);
       } else hidden = true;
+    }
+    // 05 en el celular: una vez que el texto le pasó por encima queda apagada (no vuelve a asomar debajo del texto);
+    // si se vuelve a subir y el texto queda otra vez abajo de la etiqueta, reaparece.
+    if (isMobile() && c.view === 'under' && !hidden) {
+      const st = document.querySelector('.step[data-p="4"]')?.firstElementChild?.getBoundingClientRect().top ?? Infinity;
+      if (st > rect.y + ly + lh / 2) c.mulMin = 1; else { c.mulMin = Math.min(c.mulMin ?? 1, mul); mul = c.mulMin; if (mul <= 0) hidden = true; }
     }
     if (isMobile() && (c.view === 'panel' || c.view === 'display')) {
       if (duoB < 0 && !goingUp) { c.mulMin = Math.min(c.mulMin ?? 1, hidden ? 0 : mul); mul = c.mulMin; if (mul <= 0) hidden = true; }
