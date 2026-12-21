@@ -1340,6 +1340,18 @@ const decks = [
 ].filter((d) => d.el).map((d) => ({ ...d, btns: $$('button', d.el), state: null }));
 const DEFAULT_UI = () => ({ gel: 1, dose: 0.45, manual: false, level: [6, 9, 8] });
 const atDefault = () => { const d = DEFAULT_UI(); return ui.gel === d.gel && ui.dose === d.dose && ui.manual === d.manual && ui.level.every((v, i) => v === d.level[i]); };
+// Vuelta animada a como viene (al salir de 06): la perilla gira a la dosis media, se aprieta la tecla 1 y MODE vuelve a
+// auto, una cosa atrás de la otra y rápido. Devuelve cuánto dura (sin contar el giro de la perilla, que se espera aparte).
+const RESET_GAP = 130;
+function resetCtrl() {
+  const d = DEFAULT_UI(), steps = [];
+  if (ui.dose !== d.dose) steps.push(() => { ui.dose = d.dose; sounds.detent(); });
+  if (ui.gel !== d.gel) steps.push(() => { pressKey('gel', d.gel); ui.gel = d.gel; selAt = null; sounds.gel(d.gel); });
+  if (ui.manual) steps.push(() => { pressKey('mode'); ui.manual = false; sounds.key(); });
+  steps.push(() => { ui.level = [...d.level]; flash(ready()); });
+  steps.forEach((fn, i) => setTimeout(() => { fn(); sync(); }, i * RESET_GAP));
+  return (steps.length - 1) * RESET_GAP + PRESS_MS.reduce((a, b) => a + b);
+}
 // 06: marca si las flechas señalan las teclas (a) o los indicadores del display (b).
 const parts = $$('.duo-body .parts [data-part]');
 function syncDecks(p, f) {
@@ -1371,7 +1383,20 @@ function update() {
     const v = EJ_VIEWS.find((v) => Math.round(frameOf(lastP)) === KEYF[pOf(v)]);
     if (v && p !== pOf(v)) ret = { p: pOf(v), until: 0 };
   }
-  if (ret) {
+  // Lo mismo en 06 al salir de la zona de las teclas (arriba del panel o abajo del display, no entre los dos): el producto
+  // se queda, se ve volver todo a como viene (tecla 1, MODE a auto, la perilla a la dosis media) y recién ahí sigue.
+  if (!ret && !playing && !wq && !atDefault()) {
+    const v = Math.round(frameOf(lastP)) === KEYF[pOf('panel')] ? 'panel' : Math.round(frameOf(lastP)) === KEYF[pOf('display')] ? 'display' : null;
+    if (v && (v === 'panel' ? p < pOf(v) : p > pOf(v))) ret = { p: pOf(v), until: 0, ctrl: now + resetCtrl() };
+  }
+  if (ret?.ctrl) {
+    p = ret.p;
+    shownP = ret.p;
+    dirty = true;
+    const knobHome = knobShown === null || Math.abs(knobShown - 270 * (ui.dose - 0.45)) < 0.5;
+    if (now >= ret.ctrl && knobHome && !ret.until) ret.until = now + 220; // un momento quieto antes de seguir
+    else if (ret.until && now >= ret.until) ret = null;
+  } else if (ret) {
     p = ret.p;
     shownP = ret.p;
     dirty = true;
