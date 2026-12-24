@@ -13,6 +13,11 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const ease = (t) => t * t * (3 - 2 * t);
 const isMobile = () => innerWidth < 760 || innerWidth / innerHeight < 0.9;
 
+// Safari (iPad, iPhone, Mac) descomprime las imágenes frenando la página: ahí los cuadros se abren en hilos aparte.
+// LITE: pantallas táctiles (iPad, tablets, celulares). Menos memoria y menos trabajo por cuadro, para que el giro no se trabe.
+const APPLE = /^Apple/.test(navigator.vendor || '');
+const LITE = matchMedia('(pointer: coarse)').matches || (APPLE && navigator.maxTouchPoints > 1);
+
 const stage = $('.stage');
 const box = $('.box');
 const pool = $('.pool');
@@ -68,22 +73,27 @@ const avifOK = new Promise((ok) => {
   im.onerror = () => ok(false);
   im.src = 'data:image/avif;base64,AAAAHGZ0eXBhdmlmAAAAAG1pZjFhdmlmbWlhZgAAAXBtZXRhAAAAAAAAACFoZGxyAAAAAAAAAABwaWN0AAAAAAAAAAAAAAAAAAAAADRpbG9jAAAAAERAAAIAAQAAAAABlAABAAAAAAAAACQAAgAAAAABuAABAAAAAAAAABQAAAA4aWluZgAAAAAAAgAAABVpbmZlAgAAAAABAABhdjAxAAAAABVpbmZlAgAAAAACAABhdjAxAAAAAA5waXRtAAAAAAABAAAAr2lwcnAAAACKaXBjbwAAAAxhdjFDgSACAAAAABRpc3BlAAAAAAAAAAEAAAABAAAAEHBpeGkAAAAAAwgICAAAAAxhdjFDgQAcAAAAAA5waXhpAAAAAAEIAAAAOGF1eEMAAAAAdXJuOm1wZWc6bXBlZ0I6Y2ljcDpzeXN0ZW1zOmF1eGlsaWFyeTphbHBoYQAAAAAdaXBtYQAAAAAAAAACAAEDgQIDAAIEhAIFhgAAABppcmVmAAAAAAAAAA5hdXhsAAIAAQABAAAAQG1kYXQSAAoHOAAGkBDQaTIXGUJjBMAANAAAkEDJHGFLjRrWEFSx+yASAAoEGAAGFTIKGAAAAQACIRujYA==';
 });
+let urgent = 0; // táctil: hay cuadros de la rueda bajando; el recorrido les deja lugar
 async function loadFrames() {
   // En el celular, cuadros de 960 en movimiento (se descomprimen rápido); al frenar en un plano igual se ve la foto 4K.
   // En pantallas grandes o densas (donde el producto pasa los 1700 px reales), cuadros de 2048: más nítidos en
   // movimiento; quieto igual se cambia por el de 2560. Solo AVIF (sin AVIF, los de 1600 en webp).
   // Se mide con la pantalla (el cuadro más grande que llega a ocupar), no con la vista de la portada, que es más chica.
-  const big = !isMobile() && Math.max(innerWidth, innerHeight * ASPECT) * Math.min(devicePixelRatio, 2) > 1700 && (await avifOK);
+  // En iPad y tablets, los de 1600 en webp: se abren tres veces más rápido que los de 2048 en AVIF.
+  const big = !LITE && !isMobile() && Math.max(innerWidth, innerHeight * ASPECT) * Math.min(devicePixelRatio, 2) > 1700 && (await avifOK);
   width = big ? 2048 : !isMobile() && rect.w * Math.min(devicePixelRatio, 2) > 1100 ? 1600 : 960;
   // En compu los cuadros van en AVIF (pesan un tercio menos y se abren más rápido); en el celular, webp.
-  const ext = width >= 1600 && (await avifOK) ? 'avif' : 'webp';
+  const ext = !LITE && width >= 1600 && (await avifOK) ? 'avif' : 'webp';
   const n = D.frames;
   // Primero los planos, después el resto, de cerca a lejos del punto actual.
   const cur = Math.round(frameOf(lastP));
   const order = [...Array(n).keys()].filter((f) => !inCut(f)).sort((a, b) => KEYF.includes(b) - KEYF.includes(a) || Math.abs(a - cur) - Math.abs(b - cur));
+  // Táctil: después de lo cercano, uno de cada 8 de todo el recorrido, así un scroll rápido ya tiene por dónde pasar.
+  if (LITE) { const rank = (f) => (KEYF.includes(f) ? 0 : Math.abs(f - cur) < 40 ? 1 : f % 8 === 0 ? 2 : 3); order.sort((a, b) => rank(a) - rank(b)); }
   let i = 0;
-  const next = async () => {
+  const next = async (k) => {
     while (i < order.length) {
+      while (urgent && k > 1) await new Promise((ok) => setTimeout(ok, 60));
       const f = order[i++];
       try {
         const r = await fetch(`/assets/frames/${width}/f${String(f).padStart(3, '0')}.${ext}${qv()}`);
@@ -91,9 +101,36 @@ async function loadFrames() {
       } catch (e) { /* sin red: queda el cuadro más cercano */ }
     }
   };
-  for (let k = 0; k < 6; k++) next();
+  for (let k = 0; k < 6; k++) next(k);
 }
-const decodeFrame = (blob) => window.createImageBitmap
+// Hilos que abren imágenes (Safari y táctiles). Si no se pueden crear o fallan, se abre como siempre.
+const threads = (() => {
+  if (!(APPLE || LITE) || !window.Worker || !window.createImageBitmap) return null;
+  try {
+    const src = 'onmessage=async(e)=>{const{id,blob}=e.data;try{const b=await createImageBitmap(blob);postMessage({id,b},[b])}catch(x){postMessage({id})}}';
+    const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+    const jobs = new Map();
+    let n = 0;
+    const ws = [0, 1, 2].map(() => {
+      const w = new Worker(url);
+      w.load = 0;
+      const end = (id, b) => { const j = jobs.get(id); if (!j) return; jobs.delete(id); w.load--; b ? j.ok(b) : createImageBitmap(j.blob).then(j.ok, j.no); };
+      w.onmessage = (e) => end(e.data.id, e.data.b);
+      w.onerror = () => { w.dead = true; for (const [id, j] of jobs) if (j.w === w) end(id); };
+      return w;
+    });
+    return (blob) => new Promise((ok, no) => {
+      const w = ws.filter((x) => !x.dead).sort((a, b) => a.load - b.load)[0];
+      if (!w) return createImageBitmap(blob).then(ok, no);
+      jobs.set(++n, { ok, no, blob, w });
+      w.load++;
+      w.postMessage({ id: n, blob });
+      const id = n;
+      setTimeout(() => { if (jobs.has(id)) w.onerror(); }, 6000); // un hilo que no contesta: se deja de usar
+    });
+  } catch (e) { return null; }
+})();
+const decodeFrame = (blob) => threads ? threads(blob) : window.createImageBitmap
   ? createImageBitmap(blob)
   : new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = URL.createObjectURL(blob); });
 // Mantiene descomprimidos los cuadros alrededor de c (de a 4) y suelta los que quedaron lejos. Primero uno cada 8,
@@ -104,7 +141,43 @@ const OFFSETS = (win) => {
   return out;
 };
 let offsets = null;
+// Táctil: todos los cuadros cerca, y más lejos cada vez más salteados (uno de 4, uno de 8). Ocupa un tercio de la
+// memoria y con un scroll rápido siempre hay uno a 4 cuadros o menos.
+const RINGS = [[1, 16], [4, 32], [8, 72]];
+const ringK = () => (width === 960 ? 1.5 : 1);
+// De 03 a 04 el recorrido salta de cuadro (la franja): cerca del salto también se abren los primeros del otro lado.
+const acrossCut = (f, c) => {
+  const a = KEYF[CUT], b = KEYF[CUT + 1];
+  return (Math.abs(c - a) < 40 && f >= b && f <= b + 12) || (Math.abs(c - b) < 40 && f <= a && f >= a - 12);
+};
+const inRing = (f, c, extra) => acrossCut(f, c) || RINGS.some(([s, r]) => f % s === 0 && Math.abs(f - c) <= r * ringK() + extra);
+let ringC = 0, ringDir = 1;
+function keepRings(c) {
+  if (c !== ringC) { ringDir = Math.sign(c - ringC); ringC = c; }
+  for (const [f, b] of bmps) if (!inRing(f, c, 6)) { b.close?.(); bmps.delete(f); }
+  const ask = (f) => {
+    if (f < 0 || f >= D.frames || bmps.has(f) || decoding.has(f) || !blobs[f]) return;
+    decoding.add(f);
+    decodeFrame(blobs[f]).then((b) => {
+      decoding.delete(f);
+      if (!inRing(f, Math.round(frameOf(lastP)), 6)) { b.close?.(); return; }
+      bmps.set(f, b);
+      dirty = true;
+    }, () => decoding.delete(f));
+  };
+  ask(c);
+  // Primero los salteados de cerca, hacia donde va el scroll; después se completan.
+  for (const [s, r] of [[8, 24], [4, 16], [2, 16], [1, 16], [4, 32], [8, 72]]) {
+    const R = r * ringK();
+    for (const dir of [ringDir, -ringDir]) for (let f = dir > 0 ? Math.ceil(c / s) * s : Math.floor(c / s) * s; Math.abs(f - c) <= R; f += s * dir) {
+      if (decoding.size >= 4) return;
+      ask(f);
+    }
+  }
+  for (let j = 0; j <= 12 && decoding.size < 4; j += 2) for (const f of [KEYF[CUT + 1] + j, KEYF[CUT] - j]) if (acrossCut(f, c)) ask(f);
+}
 function keepDecoded(c) {
+  if (LITE) return keepRings(c);
   const win = decodeWin();
   if (!offsets || offsets.win !== win) { offsets = OFFSETS(win); offsets.win = win; }
   for (const [f, b] of bmps) if (Math.abs(f - c) > win + 12) { b.close?.(); bmps.delete(f); }
@@ -132,10 +205,22 @@ const STILL_F = Object.keys(STILL_AT).map(Number);
 function loadStill(name) {
   if (stills[name] !== undefined) return;
   stills[name] = null;
+  if (LITE) {
+    fetch(`/assets/frames/still/${name}.webp${qv()}`).then((r) => (r.ok ? r.blob() : Promise.reject())).then(decodeFrame)
+      .then((b) => { stills[name] = b; dirty = true; }, () => setTimeout(() => { delete stills[name]; }, 3000));
+    return;
+  }
   const im = new Image();
   im.decoding = 'async';
   im.onload = () => { stills[name] = im; dirty = true; };
   im.src = `/assets/frames/still/${name}.webp${qv()}`;
+}
+// Táctil: suelta las fotos 4K de los planos que quedaron lejos (cada una ocupa 19 MB abierta).
+const STILL_P = Object.fromEntries([...ORDER.map((n, i) => [n, i]), ...Object.entries(STOPS)]);
+function dropStills(p) {
+  for (const [name, im] of Object.entries(stills)) {
+    if (im && Math.abs((STILL_P[name] ?? STILL_P[name.split('-')[0]] ?? p) - p) > 1.6) { im.close?.(); delete stills[name]; }
+  }
 }
 // Número del cuadro listo más cercano a f (-1 si no hay ninguno).
 function nearestF(f) {
@@ -308,6 +393,8 @@ function placeBox(p) {
   rect = { x, y, w, h };
   box.style.setProperty('--fade', fade.toFixed(3));
   box.style.setProperty('--fade-t', fadeT.toFixed(3));
+  // Sin bordes esfumados no hace falta la máscara (se ve igual y la placa trabaja menos).
+  if (LITE) box.classList.toggle('nofade', !isMobile() && fade < 0.001 && fadeT < 0.001);
   box.style.width = w + 'px';
   box.style.height = h + 'px';
   box.style.transform = `translate(${x}px, ${y}px)`;
@@ -672,6 +759,12 @@ function drawCallouts(p, f) {
   } else statusEl.classList.remove('yield');
 }
 
+// Táctil: lo que está transparente se saca del todo, así no ocupa capas ni se recalcula mientras gira el producto.
+const showIf = (el, on) => { const v = on ? '' : 'hidden'; if (el.style.visibility !== v) el.style.visibility = v; };
+function hideCallouts() {
+  for (const c of callouts) { const on = +c.label.style.opacity > 0; for (const el of [c.label, c.path, ...c.dots]) showIf(el, on); }
+}
+
 // ---------- Display: dibujo en vivo (src/display.js) y videos de acción, apoyados sobre el vidrio ----------
 // Lleva el rectángulo del display (830×300) a las 4 esquinas del vidrio en el cuadro.
 function quadMatrix(q, w, h) {
@@ -700,6 +793,9 @@ function placeDisplay(f) {
   const held = parked && action.currentTime >= HOLD;
   if (held && !action.paused) action.pause();
   if (parked && !held) dirty = true;
+  // El encendido automático que quedó a medias (se bajó rápido y el display ya no se ve) se da por terminado: si no,
+  // seguía al llegar a 06 y borraba lo que se había elegido, y mientras tanto la rueda no volvía a I.
+  if (playing === 'power' && quietClip && !parked && vis <= 0) return stopClip();
   const want = vis > 0 && stageVisible;
   if (want && action.paused && !action.ended && !held) action.play().catch(() => {});
   if (!want && !action.paused) action.pause();
@@ -957,12 +1053,15 @@ function placeHotspots(p, f) {
   const o = clamp(1 - Math.abs(p - pOf('display')) * 5);
   ledO = Math.max(clamp(1 - Math.abs(p - pOf('panel')) * 5), clamp(1 - Math.abs(p - pOf('display')) * 5));
   // El aro de la perilla sigue el tamaño de la perilla en el cuadro (se mide con la distancia entre teclas).
+  const off = LITE && o === 0 && !hotspots.some((h) => h.until > performance.now());
   const k1 = anchorAt('key1', f), k2 = anchorAt('key2', f);
   const sp = Math.hypot(k1[0] - k2[0], k1[1] - k2[1]);
   // Medido en la foto de arriba (ajuste de círculo sobre el moleteado): la perilla, el círculo chico dentro del dial,
   // mide 0,6 de la distancia entre teclas y su centro queda 0,066 de esa distancia más abajo que el ancla.
-  knob.style.setProperty('--r', clamp(sp * 0.6 + 10, 18, 150).toFixed(1) + 'px'); // un poco más grande que la perilla: no la tapa
+  if (!off) knob.style.setProperty('--r', clamp(sp * 0.6 + 10, 18, 150).toFixed(1) + 'px'); // un poco más grande que la perilla: no la tapa
   for (const h of hotspots) {
+    if (LITE) showIf(h.b, !off);
+    if (off) { h.b.style.opacity = 0; h.b.tabIndex = -1; h.b.style.pointerEvents = 'none'; continue; }
     const [x, y0] = anchorAt(h.anchor, f);
     const y = h.action === 'dose' ? y0 + sp * 0.066 : y0;
     if (h.action !== 'dose') {
@@ -978,6 +1077,7 @@ function placeHotspots(p, f) {
   }
   ctrl = o;
   statusEl.style.opacity = Math.max(o, playing ? clamp(1 - Math.abs(p - pOf('display')) * 1.2) : 0, wq ? clamp(1 - Math.abs(p - pOf(wq.view)) * 5) : 0);
+  if (LITE) showIf(statusEl, +statusEl.style.opacity > 0);
 }
 let ctrl = 0, ledO = 0; // qué tanto se ven las teclas (display) y las lucecitas (panel y display)
 // Lucecitas sobre 1·2·3: la del gel elegido se prende en naranja tenue, solo en la parte de los controles
@@ -988,6 +1088,16 @@ const leds = [1, 2, 3].map(() => {
   $('.box .hots').appendChild(i);
   return i;
 });
+// La lucecita va dibujada en una imagen chica (mismo degradado que .gled); el de CSS trababa la primera vez que aparecía.
+{
+  const c = document.createElement('canvas'), x = c.getContext('2d');
+  c.width = c.height = 120;
+  const gr = x.createRadialGradient(60, 60, 0, 60, 60, 60 * Math.SQRT2);
+  for (const [at, col] of [[0, '#ffb27a'], [0.09, '#ffb27a'], [0.17, 'rgba(244,104,40,.9)'], [0.32, 'rgba(236,91,37,.32)'], [0.52, 'rgba(236,91,37,.08)'], [0.7, 'rgba(236,91,37,0)']]) gr.addColorStop(at, col);
+  x.fillStyle = gr;
+  x.fillRect(0, 0, 120, 120);
+  for (const el of leds) el.style.background = `url(${c.toDataURL()}) center / 100% 100%`;
+}
 function placeLeds(f) {
   const a = anchorAt('key1', f), b = anchorAt('key2', f);
   const s = Math.hypot(a[0] - b[0], a[1] - b[1]) / 60;
@@ -1016,6 +1126,26 @@ const REST = [null, null, [2, S], [3, 2 * S]];
 const TURNS = { '1-2': run(2, 1, S), '1-3': run(3, 1, 2 * S), '2-3': run(3, S + 1, 2 * S), '2-1': run(2, S - 1, 0), '3-1': run(3, 2 * S - 1, 0), '3-2': run(3, 2 * S - 1, S) };
 const T_TURN = 34, T_PUSH = 45, T_OUT = 520, T_HOLD = 2400, T_IN = 560;
 const ejImgs = {};
+// Táctil: los cuadros de la rueda se abren solo para la animación que se va a ver, y se sueltan después.
+const ejBlobs = {}, ejOpening = new Set();
+let ejWant = new Set();
+const ejKey = (view, ref) => `${view}-${ref[0]}-${ref[1]}`;
+function openEject(key) {
+  if (!ejWant.has(key) || ejImgs[key] || ejOpening.has(key) || !ejBlobs[key]) return;
+  ejOpening.add(key);
+  decodeFrame(ejBlobs[key]).then((b) => {
+    ejOpening.delete(key);
+    if (!ejWant.has(key)) { b.close?.(); return; }
+    ejImgs[key] = b;
+    dirty = true;
+  }, () => ejOpening.delete(key));
+}
+function needEject(keys) {
+  ejWant = new Set(keys);
+  for (const [k, im] of Object.entries(ejImgs)) if (!ejWant.has(k)) { im.close?.(); delete ejImgs[k]; }
+  for (const k of ejWant) openEject(k);
+}
+let lastWh = null; // lo último que se dibujó de la rueda: se sostiene si el cuadro que sigue todavía no se abrió
 let wheel = ui.gel; // número en el que quedó la rueda
 let wq = null;      // animación en curso: { view, list: [{ ref, ms, fx }], i, t, end }
 let wRef = null;    // cuadro que se ve ahora durante la animación
@@ -1024,6 +1154,19 @@ function loadEject(view) {
   if (loadEject.done[view]) return;
   loadEject.done[view] = true;
   const w = width === 2048 ? 1920 : width >= 1600 ? 1600 : 960; // 1920: el render original de la rueda, sin achicar
+  if (LITE) { // solo se bajan; se abren al usar la rueda (needEject)
+    const keys = [];
+    for (let n = 1; n <= 3; n++) for (let i = 1; i <= seqN(view, n); i++) keys.push([n, i]);
+    const next = async () => {
+      while (keys.length) {
+        const [n, i] = keys.shift(), key = `${view}-${n}-${i}`;
+        try { const r = await fetch(`/assets/frames/eject/${w}/${view}-c${n}-${String(i).padStart(2, '0')}.webp${qv()}`); if (r.ok) { ejBlobs[key] = await r.blob(); openEject(key); } } catch (e) { /* sin red */ }
+      }
+    };
+    urgent++;
+    Promise.all([0, 1, 2, 3].map(next)).then(() => urgent--);
+    return;
+  }
   for (let n = 1; n <= 3; n++) for (let i = 1; i <= seqN(view, n); i++) {
     const im = new Image();
     im.decoding = 'async';
@@ -1033,6 +1176,7 @@ function loadEject(view) {
 }
 const ejView = () => EJ_VIEWS.reduce((a, b) => (Math.abs(lastP - pOf(b)) < Math.abs(lastP - pOf(a)) ? b : a));
 function playWheel(view, list, end) {
+  if (LITE) needEject([...list.map((l) => l.ref), REST[wheel]].filter(Boolean).map((r) => ejKey(view, r)));
   wq = { view, list, i: 0, t: performance.now(), end };
   wRef = list[0].ref;
   list[0].fx?.();
@@ -1042,6 +1186,12 @@ function playWheel(view, list, end) {
 }
 function tickWheel(now) {
   while (wq && now - wq.t >= wq.list[wq.i].ms) {
+    // Táctil: si el cuadro que sigue no está abierto, lo espera (hasta 1,5 s) en vez de saltearlo.
+    const nx = LITE && wq.list[wq.i + 1]?.ref;
+    if (nx && !ejImgs[ejKey(wq.view, nx)]) {
+      wq.wait = wq.wait || now;
+      if (now - wq.wait < 1500) { wq.t = now - wq.list[wq.i].ms; return; }
+    } else wq.wait = 0;
     wq.t += wq.list[wq.i].ms;
     wq.i++;
     if (wq.i >= wq.list.length) { const end = wq.end; wq = null; wRef = null; end?.(); sync(); return; }
@@ -1098,6 +1248,7 @@ function wheelImage(f) {
       if (stills[name]) return { im: stills[name], hd: true };
     }
     const im = ejImgs[`${v}-${ref[0]}-${ref[1]}`];
+    if (!im && LITE && lastWh?.im.width) return lastWh;
     return im ? { im, hd: false } : null;
   }
   return null;
@@ -1236,14 +1387,21 @@ function drawPower(pw, ph) {
 }
 
 // ---------- Dibujo ----------
+let drawnIm = null, scrollAt = 0; // imagen que quedó en el canvas y momento del último scroll
 function draw(f, p) {
   const sf = STILL_F.reduce((a, b) => (Math.abs(b - f) < Math.abs(a - f) ? b : a));
   if (wantsStill() && Math.abs(sf - f) < FPT * 0.6) loadStill(STILL_AT[sf]);
   const wh = wheelImage(f);
+  lastWh = wh;
   const still = wh ? (wh.hd ? wh.im : null) : f === sf ? stills[STILL_AT[sf]] : null;
-  const dpr = Math.min(devicePixelRatio, still ? 3 : 2, (still ? 2880 : 2600) / rect.w);
-  const pw = Math.round(rect.w * dpr), ph = Math.round(rect.h * dpr);
-  if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
+  const dpr = Math.min(devicePixelRatio, still && !LITE ? 3 : 2, (still && !LITE ? 2880 : 2600) / rect.w);
+  let pw = Math.round(rect.w * dpr), ph = Math.round(rect.h * dpr);
+  if (canvas.width !== pw || canvas.height !== ph) {
+    // Táctil: mientras se mueve no se cambia el tamaño del canvas (rehacerlo en cada cuadro traba); se ajusta al frenar.
+    const k = canvas.width / pw;
+    if (LITE && k > 0.7 && k < 1.45 && (!settled || performance.now() - scrollAt < 180)) { pw = canvas.width; ph = canvas.height; dirty = true; }
+    else { canvas.width = pw; canvas.height = ph; drawnIm = null; }
+  }
   // Quieto un momento fuera de una parada: el cuadro en 2560.
   if (!wh && !still && wantsHD()) {
     if (settled && hd.f !== f && hd.want !== f) { if (!hd.t) hd.t = performance.now() + 160; if (performance.now() >= hd.t) loadHD(f); else dirty = true; }
@@ -1256,12 +1414,15 @@ function draw(f, p) {
   if (!im) { if (first) dirty = true; return; }
   drawnF = nf;
   if (nf !== f) dirty = true; // sigue pidiendo cuadros hasta dibujar el justo
+  // Táctil: con el producto quieto no se vuelve a dibujar lo mismo (salvo el display y la llave, que tienen partes que se mueven).
+  if (LITE && im === drawnIm && !(im === still && (STILL_AT[sf] === 'display' || STILL_AT[sf] === 'rear'))) return;
+  drawnIm = im;
   g.imageSmoothingQuality = 'high';
   g.clearRect(0, 0, pw, ph);
   // Un solo cuadro por vez, nítido: hay tantos cuadros (FPT) que el giro se ve continuo sin fundir dos imágenes.
   g.drawImage(im, 0, 0, pw, ph);
   // Foto en alta calidad (parada, rueda quieta o cuadro de 2560) en una pantalla de densidad común: enfoque suave.
-  box.classList.toggle('crisp', pw / rect.w < 1.6 && (im === still || (wh && wh.hd) || (hd.f === f && im === hd.im)));
+  box.classList.toggle('crisp', !LITE && pw / rect.w < 1.6 && (im === still || (wh && wh.hd) || (hd.f === f && im === hd.im)));
   if (still && im === still && STILL_AT[sf] === 'display') drawPress(pw, ph, still);
   if (still && im === still && STILL_AT[sf] === 'rear') drawPower(pw, ph);
   if (!bootAt) bootAt = performance.now() + BOOT_MS;
@@ -1377,17 +1538,20 @@ function update() {
   settled = shownP === target;
   const cut = cutAt(shownP);
   let p = cut.p;
+  // Se aleja de la vista v (acercándose todavía no: tocar algo mientras el producto se acomoda no lo devuelve).
+  const leaving = (v) => Math.abs(p - pOf(v)) > Math.abs(lastP - pOf(v));
   // Al dejar la vista de la rueda (costado o atrás) con algo distinto de como viene: el producto se queda en esa
   // vista, termina lo que estaba pasando (giro, cápsula), la rueda vuelve a I a la vista y recién ahí sigue el recorrido.
-  if (!ret && !playing && (wq || wheel !== 1)) {
+  // (El encendido cortado a la mitad, por bajar rápido desde la portada, no cuenta: ahí el display no se ve.)
+  if (!ret && (!playing || playing === 'power') && (wq || wheel !== 1)) {
     const v = EJ_VIEWS.find((v) => Math.round(frameOf(lastP)) === KEYF[pOf(v)]);
-    if (v && p !== pOf(v)) ret = { p: pOf(v), until: 0 };
+    if (v && leaving(v)) ret = { p: pOf(v), until: 0 };
   }
   // Lo mismo en 06 al salir de la zona de las teclas (arriba del panel o abajo del display, no entre los dos): el producto
   // se queda, se ve volver todo a como viene (tecla 1, MODE a auto, la perilla a la dosis media) y recién ahí sigue.
   if (!ret && !playing && !wq && !atDefault()) {
     const v = Math.round(frameOf(lastP)) === KEYF[pOf('panel')] ? 'panel' : Math.round(frameOf(lastP)) === KEYF[pOf('display')] ? 'display' : null;
-    if (v && (v === 'panel' ? p < pOf(v) : p > pOf(v))) ret = { p: pOf(v), until: 0, ctrl: now + resetCtrl() };
+    if (v && leaving(v) && (v === 'panel' ? p < pOf(v) : p > pOf(v))) ret = { p: pOf(v), until: 0, ctrl: now + resetCtrl() };
   }
   if (ret?.ctrl) {
     p = ret.p;
@@ -1412,6 +1576,7 @@ function update() {
   draw(f, p);
   const df = drawnF; // lo de encima del render sigue al cuadro dibujado, no al que corresponde al scroll
   drawCallouts(p, df);
+  if (LITE) hideCallouts();
   placeDisplay(df);
   placeHotspots(p, df);
   placePower(p);
@@ -1427,6 +1592,10 @@ function update() {
     sync();
   }
   for (const v of EJ_VIEWS) if (Math.abs(p - pOf(v)) < 0.6) loadEject(v);
+  if (LITE) {
+    dropStills(p);
+    if (ejWant.size && !wq && EJ_VIEWS.every((v) => Math.abs(p - pOf(v)) > 0.3)) needEject([]);
+  }
   stage.dataset.view = ORDER[Math.round(p)];
   if (booted) { if (shownP < PARK_P) park(); else if (shownP > WAKE_P) wake(); }
 }
@@ -1439,7 +1608,7 @@ function frame() {
 }
 
 new IntersectionObserver(([e]) => { stageVisible = e.isIntersecting; dirty = true; }).observe($('.tour'));
-addEventListener('scroll', () => (dirty = true), { passive: true });
+addEventListener('scroll', () => { dirty = true; scrollAt = performance.now(); }, { passive: true });
 addEventListener('resize', () => (dirty = true));
 
 (async () => {
@@ -1453,7 +1622,7 @@ addEventListener('resize', () => (dirty = true));
     loadFrames();
     setStatus(ready());
     stage.classList.add('ready');
-    if (location.search.includes('debug')) window.__cu = { musicAt, update, progress, D, bmps, blobs, ejImgs, wheelImage, act, control, ui, level, sounds, hd, dbg: () => ({ settled, shownP, lastP, rectW: rect.w, mobile: isMobile(), hdOK: wantsHD(), ret, wheel, playing, wq: !!wq }), goto: (i) => steps[i].scrollIntoView({ block: "center" }), coverOf, callouts };
+    if (location.search.includes('debug')) window.__cu = { musicAt, update, progress, D, bmps, blobs, stills, LITE, ejImgs, wheelImage, act, control, ui, level, sounds, hd, dbg: () => ({ settled, shownP, lastP, rectW: rect.w, mobile: isMobile(), hdOK: wantsHD(), ret, wheel, playing, wq: !!wq }), goto: (i) => steps[i].scrollIntoView({ block: "center" }), coverOf, callouts };
     requestAnimationFrame(frame);
   } catch (err) {
     console.error(err);

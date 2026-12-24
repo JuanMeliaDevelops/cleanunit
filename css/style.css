@@ -83,6 +83,7 @@ p { margin: 0; }
 .box canvas { opacity: 0; transition: opacity .8s ease; }
 /* Primeros planos achicados en compu (FIT en views.js): el borde de abajo del cuadro, donde el producto está cortado, se esfuma. */
 .box canvas, .box .poster { --mask: linear-gradient(transparent, #000 calc(var(--fade-t, 0) * 14%), #000 calc(100% - var(--fade, 0) * 18%), transparent); -webkit-mask-image: var(--mask); mask-image: var(--mask); }
+.box.nofade canvas, .box.nofade .poster { -webkit-mask-image: none; mask-image: none; }
 .stage.drawn .box canvas { opacity: 1; }
 .stage.drawn .poster { visibility: hidden; transition: visibility 0s .8s; }
 /* Abrió en otro punto del recorrido: sin foto de espera y sin fundido (serían dos ángulos superpuestos). */
